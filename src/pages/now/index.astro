@@ -23,13 +23,10 @@ const sessions = await getNowSessions();
       <span class="badge" id="slot-badge">Checking the clock…</span>
       <span class="when" id="slot-when"></span>
     </p>
-    <div class="slot-buttons">
-      <button type="button" id="slot-prev">↑ Earlier</button>
-      <button type="button" id="slot-next">Later ↓</button>
-      <button type="button" id="slot-live" class="live" hidden>
-        Back to now
-      </button>
-    </div>
+    <!-- Desktop only; on phones, the pager below has its own "Now". -->
+    <button type="button" class="back-to-now" data-live-button hidden>
+      Back to now
+    </button>
   </div>
   <p class="hint" id="slot-hint">
     <kbd>↑</kbd><kbd>↓</kbd> time slots · <kbd>←</kbd><kbd>→</kbd> sessions ·
@@ -83,6 +80,29 @@ const sessions = await getNowSessions();
     }
   </ul>
 
+  <!--
+    Phones and tablets only (desktop has the arrow keys): a bar floating at
+    the bottom of the screen, in thumb reach. Each side names the slot it
+    leads to; "Now" appears only when away from the live slot.
+  -->
+  <nav class="pager" aria-label="Time slots">
+    <button type="button" class="step" id="slot-prev">
+      <span class="arrow" aria-hidden="true">↑</span>
+      <span class="step-text">
+        <span class="step-label">Earlier</span>
+        <span class="step-time" id="slot-prev-time"></span>
+      </span>
+    </button>
+    <button type="button" class="now" data-live-button hidden>Now</button>
+    <button type="button" class="step later" id="slot-next">
+      <span class="step-text">
+        <span class="step-label">Later</span>
+        <span class="step-time" id="slot-next-time"></span>
+      </span>
+      <span class="arrow" aria-hidden="true">↓</span>
+    </button>
+  </nav>
+
   <noscript>
     <p class="status">
       This page needs JavaScript to know what's on. See the
@@ -99,7 +119,11 @@ const sessions = await getNowSessions();
   const when = $("slot-when");
   const prevButton = $("slot-prev") as HTMLButtonElement;
   const nextButton = $("slot-next") as HTMLButtonElement;
-  const liveButton = $("slot-live");
+  const prevTime = $("slot-prev-time");
+  const nextTime = $("slot-next-time");
+  const liveButtons = [
+    ...document.querySelectorAll<HTMLButtonElement>("[data-live-button]"),
+  ];
 
   const slots = slotsOf(
     [...document.querySelectorAll<HTMLElement>(".card")].map((el) => ({
@@ -124,6 +148,17 @@ const sessions = await getNowSessions();
     slot[Math.max(0, Math.min(col, slot.length - 1))].link.focus();
   }
 
+  // When slot `i` starts, for the pager: "13:20", or "Tue 09:00" on another
+  // day than the slot on screen ("Tue, Dec 1, 09:00" in full).
+  function slotTime(i: number, full = false) {
+    const d = slots[i]?.[0].el.dataset;
+    if (!d) return full ? "none" : "—";
+    if (full) return `${d.day}, ${d.start}`;
+    return d.day === slots[viewed][0].el.dataset.day
+      ? d.start!
+      : `${d.day!.split(",")[0]} ${d.start}`;
+  }
+
   function label() {
     const live = liveSlot(slots, new Date());
     const first = slots[viewed][0].el.dataset;
@@ -142,7 +177,17 @@ const sessions = await getNowSessions();
     when.textContent = `${first.day} · ${first.start}–${last.end}`;
     prevButton.disabled = viewed === 0;
     nextButton.disabled = viewed === slots.length - 1;
-    liveButton.hidden = viewed === live.index;
+    prevTime.textContent = slotTime(viewed - 1);
+    nextTime.textContent = slotTime(viewed + 1);
+    prevButton.setAttribute(
+      "aria-label",
+      `Earlier: ${slotTime(viewed - 1, true)}`,
+    );
+    nextButton.setAttribute(
+      "aria-label",
+      `Later: ${slotTime(viewed + 1, true)}`,
+    );
+    liveButtons.forEach((b) => (b.hidden = viewed === live.index));
     return live;
   }
 
@@ -194,7 +239,7 @@ const sessions = await getNowSessions();
 
   prevButton.addEventListener("click", () => show(viewed - 1));
   nextButton.addEventListener("click", () => show(viewed + 1));
-  liveButton.addEventListener("click", jumpToLive);
+  liveButtons.forEach((b) => b.addEventListener("click", jumpToLive));
 
   document.addEventListener("keydown", (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -204,9 +249,11 @@ const sessions = await getNowSessions();
     switch (e.key) {
       case "ArrowUp":
       case "ArrowDown": {
+        // Consumed even at the first/last slot, so the browser doesn't act on
+        // it either (e.g. caret browsing would move focus to the site logo).
+        e.preventDefault();
         const to = viewed + (e.key === "ArrowDown" ? 1 : -1);
         if (to < 0 || to >= slots.length) return;
-        e.preventDefault();
         show(to, Math.max(col, 0));
         break;
       }
@@ -276,35 +323,139 @@ const sessions = await getNowSessions();
     color: var(--rs26-white);
   }
 
-  .slot-buttons {
+  // Desktop and phones alike pick by input, as the key hint does: a mouse and
+  // keyboard get the keys; touch gets the pager.
+  .back-to-now {
+    padding: 8px 14px;
+    border: 1px solid var(--rs26-orange);
+    border-radius: 999px;
+    background: var(--rs26-panel);
+    color: var(--rs26-orange);
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--rs26-white);
+    }
+
+    @media not ((hover: hover) and (pointer: fine)) {
+      display: none;
+    }
+  }
+
+  .pager {
+    position: fixed;
+    z-index: 50;
+    inset-inline: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    max-width: 480px;
+    margin-inline: auto;
     display: flex;
+    align-items: stretch;
+    gap: 6px;
+    padding: 6px;
+    border: 1px solid var(--rs26-navy-line);
+    border-radius: 20px;
+    background: rgba(10, 23, 54, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+
+    @media (hover: hover) and (pointer: fine) {
+      display: none;
+    }
+  }
+
+  .step {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.15s;
+
+    &.later {
+      justify-content: flex-end;
+      text-align: right;
+    }
+
+    &:active:not(:disabled),
+    &:focus-visible {
+      background: var(--rs26-panel-2);
+    }
+
+    &:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+  }
+
+  .arrow {
+    color: var(--rs26-orange);
+    font-size: 1.3rem;
+    line-height: 1;
+  }
+
+  .step-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .step-label {
+    font-family: var(--rs26-mono);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--rs26-muted);
+  }
+
+  .step-time {
+    font-family: var(--rs26-display);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--rs26-white);
+  }
+
+  .now {
+    display: flex;
+    align-items: center;
     gap: 8px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--rs26-orange);
+    color: var(--rs26-white);
+    font-family: var(--rs26-mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
 
-    button {
-      padding: 8px 14px;
-      border: 1px solid var(--rs26-navy-line);
-      border-radius: 999px;
-      background: var(--rs26-panel);
-      color: var(--rs26-text);
-      font: inherit;
-      font-size: 0.9rem;
-      cursor: pointer;
+    // A "live" dot.
+    &::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
 
-      &:hover:not(:disabled),
-      &:focus-visible {
-        border-color: var(--rs26-orange);
-        color: var(--rs26-white);
-      }
-
-      &:disabled {
-        opacity: 0.4;
-        cursor: default;
-      }
-
-      &.live {
-        border-color: var(--rs26-orange);
-        color: var(--rs26-orange);
-      }
+    &[hidden] {
+      display: none;
     }
   }
 
@@ -337,11 +488,16 @@ const sessions = await getNowSessions();
     // Slot changes animate this list; see the ::view-transition rules at the end.
     view-transition-name: now-cards;
     list-style: none;
-    margin: 0 0 48px;
+    // Room for the pager floating over the bottom of the screen.
+    margin: 0 0 calc(120px + env(safe-area-inset-bottom));
     padding: 0;
     display: grid;
     gap: 16px;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+
+    @media (hover: hover) and (pointer: fine) {
+      margin-bottom: 48px;
+    }
   }
 
   .card a {

@@ -54,3 +54,19 @@ export function liveSlot<T extends Timed>(
       : slots.findIndex((slot) => slot.includes(sessions[0]));
   return { index, state };
 }
+
+/**
+ * Where the arrow keys lead from the session at slots[i][j]: Left/Right to the
+ * parallel sessions in its slot, Up/Down to the same column of the previous or
+ * next slot (or that slot's last session, if it has fewer). No wrapping.
+ */
+export function neighbors<T>(slots: T[][], i: number, j: number) {
+  const column = (slot: T[] | undefined) =>
+    slot?.[Math.min(j, slot.length - 1)];
+  return {
+    left: slots[i][j - 1],
+    right: slots[i][j + 1],
+    up: column(slots[i - 1]),
+    down: column(slots[i + 1]),
+  };
+}

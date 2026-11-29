@@ -1,28 +1,70 @@
 ---
 // One session, for a visitor who wants to share it: title, speakers, a banner
 // (drawn in the browser, helpers/now/banner.ts) and a "Post to X" button.
+//
+// The arrow keys move around the agenda as on /now: Left/Right to the parallel
+// sessions, Up/Down to the previous/next time slot. Esc goes back to /now.
 import type { GetStaticPaths } from "astro";
 import Layout from "../../layouts/Layout.astro";
 import Button from "../../components/shared/button.astro";
 import { getNowSessions } from "../../helpers/now/data";
+import { neighbors, slotsOf } from "../../helpers/now/lineup";
 import { postUrl } from "../../helpers/now/post";
 import { BANNER } from "../../helpers/now/banner";
 import logo from "../../assets/rs-26-logo.png";
 
-export const getStaticPaths = (async () =>
-  (await getNowSessions()).map((session) => ({
-    params: { session: session.slug },
-    props: { session },
-  }))) satisfies GetStaticPaths;
+export const getStaticPaths = (async () => {
+  const slots = slotsOf(await getNowSessions());
+  return slots.flatMap((slot, i) =>
+    slot.map((session, j) => {
+      const { left, right, up, down } = neighbors(slots, i, j);
+      return {
+        params: { session: session.slug },
+        props: {
+          session,
+          // As /now names slots in its URL: the venue wall-clock start.
+          slotId: slot[0].startsAt.slice(0, 16),
+          nav: {
+            left: left?.slug,
+            right: right?.slug,
+            up: up?.slug,
+            down: down?.slug,
+          },
+        },
+      };
+    }),
+  );
+}) satisfies GetStaticPaths;
 
-const { session } = Astro.props;
+const { session, slotId, nav } = Astro.props;
 
 // Escape "<" so session text can never end the inline JSON block early.
 const json = JSON.stringify(session).replace(/</g, "\\u003c");
 ---
 
 <Layout>
-  <Button variant="back" text="What's on now" href="/now" id="back-to-now" />
+  <script is:inline slot="head">
+    // Arrow-key navigation (below) leaves the direction in sessionStorage, and
+    // this slides the new page in from that side. It runs in <head> because
+    // pagereveal fires before the first paint. Any other arrival: no animation.
+    addEventListener("pagereveal", (e) => {
+      let dir = null;
+      try {
+        dir = sessionStorage.getItem("now-nav");
+        sessionStorage.removeItem("now-nav");
+      } catch {}
+      if (!e.viewTransition) return;
+      if (dir) e.viewTransition.types.add(dir);
+      else e.viewTransition.skipTransition();
+    });
+  </script>
+
+  <Button
+    variant="back"
+    text="What's on now"
+    href={`/now?slot=${slotId}`}
+    id="back-to-now"
+  />
 
   <article class="session">
     <p class="meta">
@@ -76,12 +118,25 @@ const json = JSON.stringify(session).replace(/</g, "\\u003c");
     <p class="post-status" id="post-status" role="status"></p>
   </article>
 
+  <p
+    class="hint"
+    id="session-nav"
+    data-left={nav.left}
+    data-right={nav.right}
+    data-up={nav.up}
+    data-down={nav.down}
+  >
+    <kbd>←</kbd><kbd>→</kbd> parallel sessions · <kbd>↑</kbd><kbd>↓</kbd> time slots
+    · <kbd>Esc</kbd> back
+  </p>
+
   <script type="application/json" id="now-session" set:html={json} />
 </Layout>
 
 <script>
   import { drawNowBanner } from "../../helpers/now/banner";
   import { postUrl } from "../../helpers/now/post";
+  import { prefetch } from "astro:prefetch";
 
   const canvas = document.getElementById("now-banner") as HTMLCanvasElement;
   const session = JSON.parse(
@@ -137,27 +192,43 @@ const json = JSON.stringify(session).replace(/</g, "\\u003c");
     copyBanner();
   });
 
-  // Coming from /now, go back in history instead, so the visitor lands on the
-  // time slot they were browsing (/now keeps it in its URL).
   const back = document.getElementById("back-to-now") as HTMLAnchorElement;
-  const fromNow =
-    document.referrer &&
-    new URL(document.referrer).origin === location.origin &&
-    /^\/now\/?$/.test(new URL(document.referrer).pathname);
-  if (fromNow)
-    back.addEventListener("click", (e) => {
-      e.preventDefault();
-      history.back();
-    });
-  // Escape is the way back out, as Enter was the way in.
+
+  // Arrow keys: to the neighboring sessions, worked out at build time. The
+  // direction name is what the view-transition styles below slide by.
+  const nav = document.getElementById("session-nav")!.dataset;
+  const moves: Record<string, [string | undefined, string]> = {
+    ArrowLeft: [nav.left, "left"],
+    ArrowRight: [nav.right, "right"],
+    ArrowUp: [nav.up, "up"],
+    ArrowDown: [nav.down, "down"],
+  };
+  for (const [slug] of Object.values(moves)) if (slug) prefetch(`/now/${slug}`);
+
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !e.altKey && !e.ctrlKey && !e.metaKey)
-      back.click();
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("input, textarea, select, [contenteditable]")) return;
+    // Escape is the way back out, as Enter was the way in.
+    if (e.key === "Escape") return back.click();
+    if (!(e.key in moves)) return;
+    // Consumed even with nowhere to go, so the browser doesn't act on it
+    // either (e.g. caret browsing would move focus to the first link on the
+    // page, the site logo).
+    e.preventDefault();
+    const [slug, dir] = moves[e.key];
+    if (!slug) return;
+    try {
+      sessionStorage.setItem("now-nav", dir!);
+    } catch {}
+    location.href = `/now/${slug}`;
   });
 </script>
 
 <style lang="scss">
   .session {
+    // Slides between session pages; see the view-transition styles below.
+    view-transition-name: now-session;
     margin: 16px 0 48px;
     display: flex;
     flex-direction: column;
@@ -222,5 +293,89 @@ const json = JSON.stringify(session).replace(/</g, "\\u003c");
   .post-status {
     margin: 0;
     color: var(--rs26-mint);
+  }
+
+  .hint {
+    margin: 0 0 32px;
+    color: var(--rs26-muted);
+    font-size: 0.85rem;
+
+    kbd {
+      padding: 1px 6px;
+      margin: 0 2px;
+      border: 1px solid var(--rs26-navy-line);
+      border-radius: 4px;
+      font-family: var(--rs26-mono);
+      font-size: 0.8rem;
+    }
+
+    // Only for visitors with a keyboard and a mouse.
+    @media not ((hover: hover) and (pointer: fine)) {
+      display: none;
+    }
+  }
+</style>
+
+<style is:global>
+  /* Page-to-page slides for the arrow keys. Both pages must opt in, so this
+     only ever runs between two /now/<session> pages. The pagereveal script
+     above sets the type (left/right/up/down), or skips the transition. */
+  @view-transition {
+    navigation: auto;
+  }
+
+  /* --now-x/--now-y: where the new page comes from (1: right/below). */
+  html:active-view-transition-type(left) {
+    --now-x: -1;
+    --now-y: 0;
+  }
+  html:active-view-transition-type(right) {
+    --now-x: 1;
+    --now-y: 0;
+  }
+  html:active-view-transition-type(up) {
+    --now-x: 0;
+    --now-y: -1;
+  }
+  html:active-view-transition-type(down) {
+    --now-x: 0;
+    --now-y: 1;
+  }
+
+  /* Same motion as the slot changes on /now. */
+  ::view-transition-old(now-session) {
+    animation: now-nav-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+  ::view-transition-new(now-session) {
+    animation: now-nav-in 420ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+  }
+
+  @keyframes now-nav-out {
+    to {
+      opacity: 0;
+      transform: translate(
+          calc(var(--now-x, 0) * -64px),
+          calc(var(--now-y, 0) * -64px)
+        )
+        scale(0.97);
+    }
+  }
+
+  @keyframes now-nav-in {
+    from {
+      opacity: 0;
+      transform: translate(
+          calc(var(--now-x, 0) * 72px),
+          calc(var(--now-y, 0) * 72px)
+        )
+        scale(0.97);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(now-session),
+    ::view-transition-new(now-session) {
+      animation: none;
+    }
   }
 </style>

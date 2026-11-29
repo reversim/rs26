@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { liveSlot, lineupAt, slotsOf } from "../../src/helpers/now/lineup";
+import {
+  lineupAt,
+  liveSlot,
+  neighbors,
+  slotsOf,
+} from "../../src/helpers/now/lineup";
 
 const session = (id: string, start: string, end: string) => ({
   id,
@@ -77,5 +82,30 @@ describe("liveSlot", () => {
 
   it("points at the last slot once it's over", () => {
     expect(at("18:00")).toEqual({ index: 3, state: "over" });
+  });
+});
+
+describe("neighbors", () => {
+  // [a1 b1 c1] [a2 b2] [l1] [l2]
+  const slots = slotsOf(SESSIONS);
+  const ids = (i: number, j: number) =>
+    Object.fromEntries(
+      Object.entries(neighbors(slots, i, j)).map(([k, v]) => [k, v?.id]),
+    );
+
+  it("moves sideways within the slot, without wrapping", () => {
+    expect(ids(0, 0)).toMatchObject({ left: undefined, right: "b1" });
+    expect(ids(0, 2)).toMatchObject({ left: "b1", right: undefined });
+  });
+
+  it("keeps the column when moving between slots", () => {
+    expect(ids(0, 1)).toMatchObject({ up: undefined, down: "b2" });
+    expect(ids(1, 0)).toMatchObject({ up: "a1", down: "l1" });
+  });
+
+  it("falls back to the last session of a smaller slot", () => {
+    expect(ids(0, 2)).toMatchObject({ down: "b2" });
+    expect(ids(1, 1)).toMatchObject({ down: "l1" });
+    expect(ids(3, 0)).toMatchObject({ up: "l1", down: undefined });
   });
 });
