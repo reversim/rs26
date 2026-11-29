@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineupAt } from "../../src/helpers/now/lineup";
+import { liveSlot, lineupAt, slotsOf } from "../../src/helpers/now/lineup";
 
 const session = (id: string, start: string, end: string) => ({
   id,
@@ -47,5 +47,35 @@ describe("lineupAt", () => {
 
   it("is over after the last session", () => {
     expect(at("18:00")).toEqual({ state: "over", ids: [] });
+  });
+});
+
+describe("slotsOf", () => {
+  it("groups sessions by start time, in order", () => {
+    const shuffled = [SESSIONS[3], SESSIONS[0], SESSIONS[6], SESSIONS[1]];
+    expect(slotsOf(shuffled).map((slot) => slot.map((s) => s.id))).toEqual([
+      ["a1", "b1"],
+      ["a2"],
+      ["l2"],
+    ]);
+  });
+});
+
+describe("liveSlot", () => {
+  const slots = slotsOf(SESSIONS);
+  const at = (time: string) =>
+    liveSlot(slots, new Date(`2026-11-30T${time}:00+02:00`));
+
+  it("points at the slot on stage", () => {
+    expect(at("11:15")).toEqual({ index: 0, state: "now" });
+    expect(at("14:46")).toEqual({ index: 3, state: "now" });
+  });
+
+  it("points at the next slot between slots", () => {
+    expect(at("12:30")).toEqual({ index: 2, state: "next" });
+  });
+
+  it("points at the last slot once it's over", () => {
+    expect(at("18:00")).toEqual({ index: 3, state: "over" });
   });
 });

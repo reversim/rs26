@@ -28,3 +28,29 @@ export function lineupAt<T extends Timed>(sessions: T[], now: Date): Lineup<T> {
     sessions: upcoming.filter((s) => start(s) === first),
   };
 }
+
+/** Sessions grouped by start time, in time order: what Up/Down steps through. */
+export function slotsOf<T extends Timed>(sessions: T[]): T[][] {
+  const byStart = new Map<number, T[]>();
+  for (const s of sessions) {
+    const key = new Date(s.startsAt).getTime();
+    byStart.set(key, [...(byStart.get(key) ?? []), s]);
+  }
+  return [...byStart.entries()].sort(([a], [b]) => a - b).map(([, v]) => v);
+}
+
+/**
+ * The slot the clock points at: the one on stage, else the next one. After the
+ * conference it's the last slot, so there is still something to browse.
+ */
+export function liveSlot<T extends Timed>(
+  slots: T[][],
+  now: Date,
+): { index: number; state: Lineup<T>["state"] } {
+  const { state, sessions } = lineupAt(slots.flat(), now);
+  const index =
+    state === "over"
+      ? slots.length - 1
+      : slots.findIndex((slot) => slot.includes(sessions[0]));
+  return { index, state };
+}

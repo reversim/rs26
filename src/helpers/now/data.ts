@@ -7,7 +7,8 @@ import { getSpeakers } from "../data/getSpeakers";
 import { withOffset } from "../agents/schema";
 import { twitterHandle } from "../speakerKit/data";
 import { MAIN_HALL } from "../../config/rooms";
-import { joinNames } from "../meta";
+import { getTrackColor } from "../../config/trackColors";
+import { resolveTrack } from "../agenda/resolveTrack";
 
 export interface NowSpeaker {
   name: string;
@@ -22,6 +23,10 @@ export interface NowSession {
   slug: string;
   title: string;
   room: string;
+  /** e.g. "AI/ML", as on the agenda; null if the session has none. */
+  track: string | null;
+  /** The track's accent color, as on the agenda. */
+  trackColor: string;
   /** ISO 8601 with the venue's offset, so any browser compares them correctly. */
   startsAt: string;
   endsAt: string;
@@ -59,6 +64,8 @@ export async function getNowSessions(): Promise<NowSession[]> {
       slug: slug(s.title),
       title: s.title.trim(),
       room: s.room,
+      track: resolveTrack(s),
+      trackColor: getTrackColor(resolveTrack(s)),
       startsAt: withOffset(s.startsAt),
       endsAt: withOffset(s.endsAt),
       start: s.startsAt.slice(11, 16),
@@ -75,9 +82,4 @@ export async function getNowSessions(): Promise<NowSession[]> {
       }),
     }))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt) || roomOrder(a, b));
-}
-
-/** "@alice & Bob Cohen": the speaker's X handle, or their name if they have none. */
-export function xMentions(speakers: NowSpeaker[]) {
-  return joinNames(speakers.map((s) => (s.twitter ? `@${s.twitter}` : s.name)));
 }

@@ -2,9 +2,14 @@
 // What's on now: a card for each session on stage right now, or for the next
 // slot when nothing is. The site is static, so every session is rendered here
 // (hidden) and the browser shows the ones that match its clock (lineup.ts).
+//
+// Visitors can also browse: Up/Down (or the Earlier/Later buttons) step through
+// time slots, Left/Right move between a slot's parallel sessions, Enter opens
+// one. The page follows the clock only while it shows the live slot.
 import { Image } from "astro:assets";
 import Layout from "../../layouts/Layout.astro";
 import PageTitle from "../../components/shared/pageTitle.astro";
+import SessionCategory from "../../components/agenda/category.astro";
 import { getNowSessions } from "../../helpers/now/data";
 import { joinNames } from "../../helpers/meta";
 
@@ -13,7 +18,23 @@ const sessions = await getNowSessions();
 
 <Layout>
   <PageTitle eyebrow="Reversim Summit 2026" title="What's on now" />
-  <p class="status" id="now-status" aria-live="polite">Checking the clock…</p>
+  <div class="slot-bar">
+    <p class="slot-label" aria-live="polite">
+      <span class="badge" id="slot-badge">Checking the clock…</span>
+      <span class="when" id="slot-when"></span>
+    </p>
+    <div class="slot-buttons">
+      <button type="button" id="slot-prev">↑ Earlier</button>
+      <button type="button" id="slot-next">Later ↓</button>
+      <button type="button" id="slot-live" class="live" hidden>
+        Back to now
+      </button>
+    </div>
+  </div>
+  <p class="hint" id="slot-hint">
+    <kbd>↑</kbd><kbd>↓</kbd> time slots · <kbd>←</kbd><kbd>→</kbd> sessions ·
+    <kbd>Enter</kbd> open
+  </p>
 
   <ul class="cards">
     {
@@ -24,14 +45,18 @@ const sessions = await getNowSessions();
           data-starts-at={s.startsAt}
           data-ends-at={s.endsAt}
           data-day={s.dayShort}
+          data-start={s.start}
+          data-end={s.end}
         >
           <a href={`/now/${s.slug}`}>
-            <p class="meta">
+            <div class="meta">
               <span class="room">{s.room}</span>
-              <span class="time">
-                {s.start}–{s.end}
-              </span>
-            </p>
+              <SessionCategory
+                track={s.track}
+                categoryColor={s.trackColor}
+                style="margin-top: 0"
+              />
+            </div>
             <h3 class="title">{s.title}</h3>
             <div class="speakers">
               <span class="faces">
@@ -67,42 +92,250 @@ const sessions = await getNowSessions();
 </Layout>
 
 <script>
-  import { lineupAt } from "../../helpers/now/lineup";
+  import { liveSlot, slotsOf } from "../../helpers/now/lineup";
 
-  const status = document.getElementById("now-status")!;
-  const cards = [...document.querySelectorAll<HTMLElement>(".card")].map(
-    (el) => ({
+  const $ = (id: string) => document.getElementById(id)!;
+  const badge = $("slot-badge");
+  const when = $("slot-when");
+  const prevButton = $("slot-prev") as HTMLButtonElement;
+  const nextButton = $("slot-next") as HTMLButtonElement;
+  const liveButton = $("slot-live");
+
+  const slots = slotsOf(
+    [...document.querySelectorAll<HTMLElement>(".card")].map((el) => ({
       el,
+      link: el.querySelector("a")!,
       startsAt: el.dataset.startsAt!,
       endsAt: el.dataset.endsAt!,
-    }),
+    })),
   );
+  // A slot's id in the URL: its venue wall-clock start, "2026-11-30T11:10".
+  const slotId = (i: number) => slots[i][0].startsAt.slice(0, 16);
 
-  function render() {
-    const { state, sessions } = lineupAt(cards, new Date());
-    const shown = new Set(sessions);
-    cards.forEach((c) => (c.el.hidden = !shown.has(c)));
-    const first = sessions[0]?.el;
-    status.textContent =
-      state === "now"
-        ? "On stage right now. Tap a session to share it."
-        : state === "next"
-          ? `Up next: ${first.dataset.day}, ${first.querySelector(".time")!.textContent!.split("–")[0]}.`
-          : "That's a wrap for Reversim Summit 2026. Thanks for coming!";
+  let viewed = -1;
+  // True while the visitor is on the live slot: the clock may then move them on.
+  let following = true;
+
+  const focusedCol = () =>
+    slots[viewed]?.findIndex((c) => c.link === document.activeElement) ?? -1;
+
+  function focusCard(col: number) {
+    const slot = slots[viewed];
+    slot[Math.max(0, Math.min(col, slot.length - 1))].link.focus();
   }
 
-  render();
+  function label() {
+    const live = liveSlot(slots, new Date());
+    const first = slots[viewed][0].el.dataset;
+    const last = slots[viewed].at(-1)!.el.dataset;
+    badge.textContent =
+      viewed === live.index && live.state === "now"
+        ? "On stage now"
+        : viewed === live.index && live.state === "next"
+          ? "Up next"
+          : viewed === live.index
+            ? "That's a wrap"
+            : viewed < live.index
+              ? "Earlier"
+              : "Later";
+    badge.dataset.live = String(viewed === live.index);
+    when.textContent = `${first.day} · ${first.start}–${last.end}`;
+    prevButton.disabled = viewed === 0;
+    nextButton.disabled = viewed === slots.length - 1;
+    liveButton.hidden = viewed === live.index;
+    return live;
+  }
+
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+  // Shows slot `index`. The cards slide (see the view-transition styles below)
+  // up when moving later and down when moving earlier, as the arrow keys do.
+  // `col` is the card to focus afterwards; by default, the same column as now.
+  function show(index: number, col = focusedCol()) {
+    if (index < 0 || index >= slots.length) return;
+    const from = viewed;
+    // Set right away, so quick repeated key presses count from the new slot.
+    viewed = index;
+    following = liveSlot(slots, new Date()).index === viewed;
+
+    // Runs inside the transition: by then a newer show() may have moved on,
+    // so it always renders whatever `viewed` is at that point.
+    const update = () => {
+      slots.forEach((slot, i) =>
+        slot.forEach((c) => (c.el.hidden = i !== viewed)),
+      );
+      label();
+      if (col >= 0) focusCard(col);
+    };
+    const animate =
+      from >= 0 &&
+      from !== index &&
+      !reducedMotion.matches &&
+      "startViewTransition" in document;
+    if (animate) {
+      document.documentElement.style.setProperty(
+        "--slot-dir",
+        index > from ? "1" : "-1",
+      );
+      document.startViewTransition(update);
+    } else update();
+
+    // Lets Back from a session page return to the slot the visitor was browsing.
+    const url = following ? location.pathname : `?slot=${slotId(viewed)}`;
+    history.replaceState(history.state, "", url);
+  }
+
+  const jumpToLive = () => show(liveSlot(slots, new Date()).index);
+
+  function tick() {
+    const live = label();
+    if (following && live.index !== viewed) show(live.index);
+  }
+
+  prevButton.addEventListener("click", () => show(viewed - 1));
+  nextButton.addEventListener("click", () => show(viewed + 1));
+  liveButton.addEventListener("click", jumpToLive);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("input, textarea, select, [contenteditable]")) return;
+    const col = focusedCol();
+    switch (e.key) {
+      case "ArrowUp":
+      case "ArrowDown": {
+        const to = viewed + (e.key === "ArrowDown" ? 1 : -1);
+        if (to < 0 || to >= slots.length) return;
+        e.preventDefault();
+        show(to, Math.max(col, 0));
+        break;
+      }
+      case "ArrowLeft":
+      case "ArrowRight":
+        e.preventDefault();
+        focusCard(col < 0 ? 0 : col + (e.key === "ArrowRight" ? 1 : -1));
+        break;
+      case "Enter":
+        // A focused card opens natively; with nothing picked, open the first.
+        if (target === document.body) {
+          e.preventDefault();
+          slots[viewed][0].link.click();
+        }
+        break;
+    }
+  });
+
+  const fromUrl = slots.findIndex(
+    (_, i) => slotId(i) === new URLSearchParams(location.search).get("slot"),
+  );
+  if (fromUrl >= 0) show(fromUrl);
+  else jumpToLive();
   // Keep up as slots change while the page stays open.
-  setInterval(render, 30_000);
+  setInterval(tick, 30_000);
+  // A page restored from the back/forward cache missed its timer ticks.
+  addEventListener("pageshow", (e) => e.persisted && tick());
 </script>
 
 <style lang="scss">
+  .slot-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin-bottom: 16px;
+  }
+
+  .slot-label {
+    // Cross-fades (the browser's default) when the slot changes.
+    view-transition-name: now-slot-label;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 0;
+    font-family: var(--rs26-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .badge {
+    padding: 4px 12px;
+    border: 1px solid var(--rs26-dashed);
+    border-radius: 999px;
+    color: var(--rs26-muted);
+    font-size: 0.8rem;
+
+    &[data-live="true"] {
+      border-color: var(--rs26-orange);
+      color: var(--rs26-orange);
+    }
+  }
+
+  .when {
+    color: var(--rs26-white);
+  }
+
+  .slot-buttons {
+    display: flex;
+    gap: 8px;
+
+    button {
+      padding: 8px 14px;
+      border: 1px solid var(--rs26-navy-line);
+      border-radius: 999px;
+      background: var(--rs26-panel);
+      color: var(--rs26-text);
+      font: inherit;
+      font-size: 0.9rem;
+      cursor: pointer;
+
+      &:hover:not(:disabled),
+      &:focus-visible {
+        border-color: var(--rs26-orange);
+        color: var(--rs26-white);
+      }
+
+      &:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+
+      &.live {
+        border-color: var(--rs26-orange);
+        color: var(--rs26-orange);
+      }
+    }
+  }
+
+  .hint {
+    margin: -4px 0 20px;
+    color: var(--rs26-muted);
+    font-size: 0.85rem;
+
+    kbd {
+      padding: 1px 6px;
+      margin: 0 2px;
+      border: 1px solid var(--rs26-navy-line);
+      border-radius: 4px;
+      font-family: var(--rs26-mono);
+      font-size: 0.8rem;
+    }
+
+    // Only for visitors with a keyboard and a mouse.
+    @media not ((hover: hover) and (pointer: fine)) {
+      display: none;
+    }
+  }
+
   .status {
     color: var(--rs26-text);
     margin: 0 0 24px;
   }
 
   .cards {
+    // Slot changes animate this list; see the ::view-transition rules at the end.
+    view-transition-name: now-cards;
     list-style: none;
     margin: 0 0 48px;
     padding: 0;
@@ -136,6 +369,7 @@ const sessions = await getNowSessions();
   .meta {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     gap: 8px;
     margin: 0;
     font-family: var(--rs26-mono);
@@ -146,10 +380,6 @@ const sessions = await getNowSessions();
 
   .room {
     color: var(--rs26-orange);
-  }
-
-  .time {
-    color: var(--rs26-muted);
   }
 
   .title {
@@ -179,6 +409,32 @@ const sessions = await getNowSessions();
       & + img {
         margin-left: -12px;
       }
+    }
+  }
+
+  // Slot changes: the old cards slide out and the new ones in, along
+  // --slot-dir (1: later, moving up; -1: earlier, moving down), which show()
+  // sets on <html>. These pseudo-elements hang off <html>, hence :global.
+  // The new cards start a beat after the old ones leave, and settle softly.
+  :global(::view-transition-old(now-cards)) {
+    animation: now-slot-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+
+  :global(::view-transition-new(now-cards)) {
+    animation: now-slot-in 420ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+  }
+
+  @keyframes now-slot-out {
+    to {
+      opacity: 0;
+      transform: translateY(calc(var(--slot-dir, 1) * -64px)) scale(0.97);
+    }
+  }
+
+  @keyframes now-slot-in {
+    from {
+      opacity: 0;
+      transform: translateY(calc(var(--slot-dir, 1) * 72px)) scale(0.97);
     }
   }
 </style>

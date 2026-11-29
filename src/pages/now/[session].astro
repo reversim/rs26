@@ -4,9 +4,9 @@
 import type { GetStaticPaths } from "astro";
 import Layout from "../../layouts/Layout.astro";
 import Button from "../../components/shared/button.astro";
-import { getNowSessions, xMentions } from "../../helpers/now/data";
+import { getNowSessions } from "../../helpers/now/data";
+import { postUrl } from "../../helpers/now/post";
 import { BANNER } from "../../helpers/now/banner";
-import { SITE_URL } from "../../config/agentResources";
 import logo from "../../assets/logo-white.png";
 
 export const getStaticPaths = (async () =>
@@ -17,25 +17,12 @@ export const getStaticPaths = (async () =>
 
 const { session } = Astro.props;
 
-// Right-to-left titles mirror curly quotes, so they get straight ones.
-const quoted = /[֐-׿]/.test(session.title)
-  ? `"${session.title}"`
-  : `“${session.title}”`;
-const postText = `🎤 ${quoted} by ${xMentions(session.speakers)} at #RS26 @reversim`;
-// X shows the session page's link preview card for the URL.
-const postUrl =
-  "https://x.com/intent/post?" +
-  new URLSearchParams({
-    text: postText,
-    url: `${SITE_URL}/session/${session.slug}`,
-  });
-
 // Escape "<" so session text can never end the inline JSON block early.
 const json = JSON.stringify(session).replace(/</g, "\\u003c");
 ---
 
 <Layout>
-  <Button variant="back" text="What's on now" href="/now" />
+  <Button variant="back" text="What's on now" href="/now" id="back-to-now" />
 
   <article class="session">
     <p class="meta">
@@ -72,7 +59,13 @@ const json = JSON.stringify(session).replace(/</g, "\\u003c");
       data-logo={logo.src}></canvas>
 
     <div class="actions">
-      <Button text="Post to X" href={postUrl} target="_blank" size="lg" />
+      <Button
+        text="Post to X"
+        href={postUrl(session)}
+        target="_blank"
+        size="lg"
+        id="post-to-x"
+      />
       <Button
         text="Session details"
         href={`/session/${session.slug}`}
@@ -87,12 +80,36 @@ const json = JSON.stringify(session).replace(/</g, "\\u003c");
 
 <script>
   import { drawNowBanner } from "../../helpers/now/banner";
+  import { postUrl } from "../../helpers/now/post";
 
   const canvas = document.getElementById("now-banner") as HTMLCanvasElement;
   const session = JSON.parse(
     document.getElementById("now-session")!.textContent!,
   );
   drawNowBanner(canvas, session, canvas.dataset.logo!);
+
+  // A fresh random emoji for every post. The click handler runs before the
+  // browser follows the link; the href built with the page is the no-JS one.
+  const post = document.getElementById("post-to-x") as HTMLAnchorElement;
+  post.addEventListener("click", () => (post.href = postUrl(session)));
+
+  // Coming from /now, go back in history instead, so the visitor lands on the
+  // time slot they were browsing (/now keeps it in its URL).
+  const back = document.getElementById("back-to-now") as HTMLAnchorElement;
+  const fromNow =
+    document.referrer &&
+    new URL(document.referrer).origin === location.origin &&
+    /^\/now\/?$/.test(new URL(document.referrer).pathname);
+  if (fromNow)
+    back.addEventListener("click", (e) => {
+      e.preventDefault();
+      history.back();
+    });
+  // Escape is the way back out, as Enter was the way in.
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !e.altKey && !e.ctrlKey && !e.metaKey)
+      back.click();
+  });
 </script>
 
 <style lang="scss">
