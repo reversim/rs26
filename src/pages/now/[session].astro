@@ -1,0 +1,160 @@
+---
+// One session, for a visitor who wants to share it: title, speakers, a banner
+// (drawn in the browser, helpers/now/banner.ts) and a "Post to X" button.
+import type { GetStaticPaths } from "astro";
+import Layout from "../../layouts/Layout.astro";
+import Button from "../../components/shared/button.astro";
+import { getNowSessions, xMentions } from "../../helpers/now/data";
+import { BANNER } from "../../helpers/now/banner";
+import { SITE_URL } from "../../config/agentResources";
+import logo from "../../assets/logo-white.png";
+
+export const getStaticPaths = (async () =>
+  (await getNowSessions()).map((session) => ({
+    params: { session: session.slug },
+    props: { session },
+  }))) satisfies GetStaticPaths;
+
+const { session } = Astro.props;
+
+// Right-to-left titles mirror curly quotes, so they get straight ones.
+const quoted = /[֐-׿]/.test(session.title)
+  ? `"${session.title}"`
+  : `“${session.title}”`;
+const postText = `🎤 ${quoted} by ${xMentions(session.speakers)} at #RS26 @reversim`;
+// X shows the session page's link preview card for the URL.
+const postUrl =
+  "https://x.com/intent/post?" +
+  new URLSearchParams({
+    text: postText,
+    url: `${SITE_URL}/session/${session.slug}`,
+  });
+
+// Escape "<" so session text can never end the inline JSON block early.
+const json = JSON.stringify(session).replace(/</g, "\\u003c");
+---
+
+<Layout>
+  <Button variant="back" text="What's on now" href="/now" />
+
+  <article class="session">
+    <p class="meta">
+      {session.dayShort} · {session.start}–{session.end} · {session.room}
+    </p>
+    <h2 class="title">{session.title}</h2>
+    <ul class="speakers">
+      {
+        session.speakers.map((sp) => (
+          <li>
+            <span class="name">{sp.name}</span>
+            {sp.twitter && (
+              <a
+                class="handle"
+                href={`https://x.com/${sp.twitter}`}
+                target="_blank"
+                rel="noopener"
+              >
+                @{sp.twitter}
+              </a>
+            )}
+          </li>
+        ))
+      }
+    </ul>
+
+    <canvas
+      id="now-banner"
+      class="banner"
+      width={BANNER.w}
+      height={BANNER.h}
+      role="img"
+      aria-label={`${session.title}, by ${session.speakers.map((s) => s.name).join(" & ")}`}
+      data-logo={logo.src}></canvas>
+
+    <div class="actions">
+      <Button text="Post to X" href={postUrl} target="_blank" size="lg" />
+      <Button
+        text="Session details"
+        href={`/session/${session.slug}`}
+        variant="ghost"
+        size="lg"
+      />
+    </div>
+  </article>
+
+  <script type="application/json" id="now-session" set:html={json} />
+</Layout>
+
+<script>
+  import { drawNowBanner } from "../../helpers/now/banner";
+
+  const canvas = document.getElementById("now-banner") as HTMLCanvasElement;
+  const session = JSON.parse(
+    document.getElementById("now-session")!.textContent!,
+  );
+  drawNowBanner(canvas, session, canvas.dataset.logo!);
+</script>
+
+<style lang="scss">
+  .session {
+    margin: 16px 0 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .meta {
+    margin: 0;
+    font-family: var(--rs26-mono);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--rs26-orange);
+  }
+
+  .title {
+    margin: 0;
+    color: var(--rs26-white);
+  }
+
+  .speakers {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+
+    li {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+    }
+  }
+
+  .name {
+    color: var(--rs26-blue-bright);
+    font-weight: 600;
+  }
+
+  .handle {
+    color: var(--rs26-muted);
+    font-family: var(--rs26-mono);
+    font-size: 0.9rem;
+  }
+
+  .banner {
+    width: 100%;
+    max-width: 800px;
+    height: auto;
+    aspect-ratio: 1200 / 630;
+    border-radius: 12px;
+    background: var(--rs26-navy-2);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+</style>

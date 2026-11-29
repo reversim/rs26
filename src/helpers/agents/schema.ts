@@ -18,7 +18,7 @@ const url = (path: string) => `${SITE_URL}${path}`;
 // Sessionize hands us venue-local wall time with no offset. Israel is UTC+2 in
 // winter, which is when the summit runs.
 const VENUE_OFFSET = "+02:00";
-const withOffset = (wallTime: string) => `${wallTime}${VENUE_OFFSET}`;
+export const withOffset = (wallTime: string) => `${wallTime}${VENUE_OFFSET}`;
 
 const PLACE = {
   "@type": "Place",
