@@ -7,7 +7,7 @@ import Button from "../../components/shared/button.astro";
 import { getNowSessions } from "../../helpers/now/data";
 import { postUrl } from "../../helpers/now/post";
 import { BANNER } from "../../helpers/now/banner";
-import logo from "../../assets/logo-white.png";
+import logo from "../../assets/rs-26-logo.png";
 
 export const getStaticPaths = (async () =>
   (await getNowSessions()).map((session) => ({
@@ -73,6 +73,7 @@ const json = JSON.stringify(session).replace(/</g, "\\u003c");
         size="lg"
       />
     </div>
+    <p class="post-status" id="post-status" role="status"></p>
   </article>
 
   <script type="application/json" id="now-session" set:html={json} />
@@ -86,12 +87,55 @@ const json = JSON.stringify(session).replace(/</g, "\\u003c");
   const session = JSON.parse(
     document.getElementById("now-session")!.textContent!,
   );
-  drawNowBanner(canvas, session, canvas.dataset.logo!);
+  // The PNG is made as soon as the banner is drawn, so it's ready by the click.
+  const png = drawNowBanner(canvas, session, canvas.dataset.logo!).then(
+    () =>
+      new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error("toBlob failed"))),
+          "image/png",
+        ),
+      ),
+  );
+  png.catch(() => {});
+
+  const status = document.getElementById("post-status")!;
+
+  // X's post link can't carry an image, so the banner goes to the clipboard
+  // for the visitor to paste in. Where that's not possible, it's downloaded.
+  async function copyBanner() {
+    try {
+      if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write)
+        throw new Error("Can't copy images here");
+      // Hand over the promise as-is: Safari requires the write to start in the click.
+      await navigator.clipboard.write([
+        new ClipboardItem({ "image/png": png }),
+      ]);
+      status.textContent =
+        "The banner is copied. Paste it into your post (Ctrl/⌘+V).";
+    } catch {
+      try {
+        const url = URL.createObjectURL(await png);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `rs26-${session.slug.slice(0, 60)}.png`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        status.textContent =
+          "The banner couldn't be copied here, so it was downloaded. Attach it to your post.";
+      } catch {
+        status.textContent = "";
+      }
+    }
+  }
 
   // A fresh random emoji for every post. The click handler runs before the
   // browser follows the link; the href built with the page is the no-JS one.
   const post = document.getElementById("post-to-x") as HTMLAnchorElement;
-  post.addEventListener("click", () => (post.href = postUrl(session)));
+  post.addEventListener("click", () => {
+    post.href = postUrl(session);
+    copyBanner();
+  });
 
   // Coming from /now, go back in history instead, so the visitor lands on the
   // time slot they were browsing (/now keeps it in its URL).
@@ -173,5 +217,10 @@ const json = JSON.stringify(session).replace(/</g, "\\u003c");
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
+  }
+
+  .post-status {
+    margin: 0;
+    color: var(--rs26-mint);
   }
 </style>

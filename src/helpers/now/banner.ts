@@ -1,16 +1,16 @@
-// The banner on a /now/<session> page. It started as a copy of the speaker kit's
-// "Spotlight" design (landscape) but is kept separate on purpose, so the two can
-// be tweaked independently. Only the low-level drawing helpers are shared.
+// The banner on a /now/<session> page: the session's track, title and speakers.
+// It began as a copy of the speaker kit's "Spotlight" design, but is its own
+// design: changing it must not touch speakerKit/templates.ts, and vice versa.
+// Only the low-level drawing helpers (speakerKit/draw.ts) are shared.
 
 import {
   C,
   F,
   background,
+  label,
   loadFonts,
   loadImage,
-  logo,
   photoRect,
-  pills,
   resolveFonts,
   rng,
   stack,
@@ -18,6 +18,81 @@ import {
 import type { NowSession } from "./data";
 
 export const BANNER = { w: 1200, h: 630 };
+
+type Ctx = CanvasRenderingContext2D;
+
+// Just the "RS26" mark from rs-26-logo.png (999x250), in its colors (blue "2",
+// orange "6"). The "Reversim Winter Summit" subtitle to its right is too small
+// to read at banner size, so it's cropped off.
+const MARK = { x: 4, y: 35, w: 695, h: 180 };
+
+function mark(
+  ctx: Ctx,
+  img: HTMLImageElement | null,
+  x: number,
+  y: number,
+  w: number,
+) {
+  if (img)
+    ctx.drawImage(
+      img,
+      MARK.x,
+      MARK.y,
+      MARK.w,
+      MARK.h,
+      x,
+      y,
+      w,
+      (w * MARK.h) / MARK.w,
+    );
+}
+
+// The track as a ribbon across the banner's top-right corner: a pink band at
+// 45°, with the name in dark mono caps. Always pink, not the agenda's track
+// color: on a single banner the color carries no meaning (the ribbon spells the
+// track out), and pink with the orange names is the logo's own pairing (the
+// orange "6" and its pink block). Some track colors were too pale on navy, and
+// AI/ML's orange clashed with the names.
+function trackRibbon(ctx: Ctx, track: string, W: number) {
+  // Distance from the corner to the band's center line, and the band's width.
+  const d = 150;
+  const h = 64;
+  ctx.save();
+  ctx.translate(W, 0);
+  ctx.rotate(Math.PI / 4);
+  // In these coordinates, +y points from the corner into the banner.
+  ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 4;
+  ctx.fillStyle = C.pink;
+  ctx.fillRect(-d - h, d - h / 2, 2 * (d + h), h);
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(W, 0);
+  ctx.rotate(Math.PI / 4);
+  // Fine stitched edges, as on a fabric ribbon.
+  ctx.strokeStyle = "rgba(6, 15, 37, 0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 5]);
+  for (const y of [d - h / 2 + 7, d + h / 2 - 7]) {
+    ctx.beginPath();
+    ctx.moveTo(-d - h, y);
+    ctx.lineTo(d + h, y);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // The band is cut by the banner's edges: the text has to fit the inner edge.
+  label(ctx, track.toUpperCase(), 0, d + 9, {
+    font: F.mono(700),
+    size: 26,
+    color: C.navy3,
+    align: "center",
+    spacing: 0.1,
+    maxW: 2 * (d - h / 2) - 24,
+  });
+  ctx.restore();
+}
 
 export async function drawNowBanner(
   canvas: HTMLCanvasElement,
@@ -44,90 +119,63 @@ export async function drawNowBanner(
   const rand = rng(session.slug + "now");
   background(ctx, W, H, rand, { glow: false });
 
-  // Full-bleed photos on the right, side by side, fading into the text side.
+  // The speakers come first (on the left), full-bleed and side by side,
+  // fading into the text side. The track ribbon's corner is then always over
+  // the text side, so it can never cover a face.
   const n = speakers.length;
-  const px = 700;
-  const pw = W - px;
+  const pw = 480;
   speakers.forEach((s, i) =>
-    photoRect(ctx, photos[i], s.name, px + (pw / n) * i, 0, pw / n, H),
+    photoRect(ctx, photos[i], s.name, (pw / n) * i, 0, pw / n, H),
   );
   if (n > 1) {
     ctx.fillStyle = C.navy;
-    for (let i = 1; i < n; i++) ctx.fillRect(px + (pw / n) * i - 2, 0, 4, H);
+    for (let i = 1; i < n; i++) ctx.fillRect((pw / n) * i - 2, 0, 4, H);
   }
-  const fw = n > 1 ? 70 : 200;
-  const fade = ctx.createLinearGradient(px, 0, px + fw, 0);
+  const fw = n > 1 ? 80 : 200;
+  const fade = ctx.createLinearGradient(pw, 0, pw - fw, 0);
   fade.addColorStop(0, C.navy);
   fade.addColorStop(1, "rgba(14,29,66,0)");
   ctx.fillStyle = fade;
-  ctx.fillRect(px, 0, fw, H);
+  ctx.fillRect(pw - fw, 0, fw, H);
 
-  const pad = 64;
-  const maxW = 590;
-  logo(ctx, logoImg, pad, 52, 220);
+  const x = pw + 56;
+  const maxW = W - x - 72;
+  mark(ctx, logoImg, x, 56, 150);
 
+  // The title and names, centered below the logo. The text starts low enough
+  // that a long title's first line stays clear of the ribbon's corner.
   stack(
     ctx,
     [
       {
-        text: "ON STAGE AT RS26",
-        font: F.mono(600),
-        size: 20,
-        color: C.orange,
-        spacing: 0.14,
-      },
-      {
         text: session.title,
         font: F.display(700),
-        size: 54,
-        minSize: 30,
+        size: 60,
+        minSize: 32,
         lh: 1.08,
         spacing: -0.01,
         color: C.white,
         grow: true,
-        gap: 16,
       },
       {
-        text: names,
+        // One speaker per line: at this size two names rarely share a line,
+        // and a break mid-name reads badly.
+        text: speakers.map((s) => s.name).join(" &\n"),
         font: F.display(600),
-        size: 28,
-        minSize: 20,
-        maxLines: 2,
-        color: C.blueBright,
-        gap: 20,
-      },
-      n === 1 && {
-        text: speakers[0].tagLine,
-        font: F.body(400),
-        size: 20,
-        minSize: 17,
-        maxLines: 2,
-        color: C.muted,
-        gap: 4,
+        size: 44,
+        minSize: 30,
+        maxLines: Math.max(2, speakers.length),
+        // The one warm color on the text side, so the speakers stand out.
+        color: C.orange,
+        gap: 26,
       },
     ],
-    { x: pad, maxW, top: 130, bottom: 478, valign: "center" },
+    { x, maxW, top: 190, bottom: H - 50, valign: "center" },
   );
 
-  pills(
-    ctx,
-    [
-      `${session.dayShort} · ${session.start}`.toUpperCase(),
-      session.room.toUpperCase(),
-    ],
-    pad,
-    518,
-    {
-      size: 19,
-      h: 46,
-      padX: 18,
-      gap: 10,
-      color: C.white,
-      stroke: C.dashed,
-      fill: "rgba(10,23,54,0.8)",
-      maxW,
-    },
-  );
+  if (session.track) trackRibbon(ctx, session.track, W);
+
+  // An orange strip along the bottom, echoing the names.
   ctx.fillStyle = C.orange;
-  ctx.fillRect(0, H - 8, W, 8);
+  ctx.fillRect(0, H - 10, W, 10);
 }
