@@ -1,0 +1,381 @@
+---
+// One session, for a visitor who wants to share it: title, speakers, a banner
+// (drawn in the browser, helpers/now/banner.ts) and a "Post to X" button.
+//
+// The arrow keys move around the agenda as on /now: Left/Right to the parallel
+// sessions, Up/Down to the previous/next time slot. Esc goes back to /now.
+import type { GetStaticPaths } from "astro";
+import Layout from "../../layouts/Layout.astro";
+import Button from "../../components/shared/button.astro";
+import { getNowSessions } from "../../helpers/now/data";
+import { neighbors, slotsOf } from "../../helpers/now/lineup";
+import { postUrl } from "../../helpers/now/post";
+import { BANNER } from "../../helpers/now/banner";
+import logo from "../../assets/rs-26-logo.png";
+
+export const getStaticPaths = (async () => {
+  const slots = slotsOf(await getNowSessions());
+  return slots.flatMap((slot, i) =>
+    slot.map((session, j) => {
+      const { left, right, up, down } = neighbors(slots, i, j);
+      return {
+        params: { session: session.slug },
+        props: {
+          session,
+          // As /now names slots in its URL: the venue wall-clock start.
+          slotId: slot[0].startsAt.slice(0, 16),
+          nav: {
+            left: left?.slug,
+            right: right?.slug,
+            up: up?.slug,
+            down: down?.slug,
+          },
+        },
+      };
+    }),
+  );
+}) satisfies GetStaticPaths;
+
+const { session, slotId, nav } = Astro.props;
+
+// Escape "<" so session text can never end the inline JSON block early.
+const json = JSON.stringify(session).replace(/</g, "\\u003c");
+---
+
+<Layout>
+  <script is:inline slot="head">
+    // Arrow-key navigation (below) leaves the direction in sessionStorage, and
+    // this slides the new page in from that side. It runs in <head> because
+    // pagereveal fires before the first paint. Any other arrival: no animation.
+    addEventListener("pagereveal", (e) => {
+      let dir = null;
+      try {
+        dir = sessionStorage.getItem("now-nav");
+        sessionStorage.removeItem("now-nav");
+      } catch {}
+      if (!e.viewTransition) return;
+      if (dir) e.viewTransition.types.add(dir);
+      else e.viewTransition.skipTransition();
+    });
+  </script>
+
+  <Button
+    variant="back"
+    text="What's on now"
+    href={`/now?slot=${slotId}`}
+    id="back-to-now"
+  />
+
+  <article class="session">
+    <p class="meta">
+      {session.dayShort} · {session.start}–{session.end} · {session.room}
+    </p>
+    <h2 class="title">{session.title}</h2>
+    <ul class="speakers">
+      {
+        session.speakers.map((sp) => (
+          <li>
+            <span class="name">{sp.name}</span>
+            {sp.twitter && (
+              <a
+                class="handle"
+                href={`https://x.com/${sp.twitter}`}
+                target="_blank"
+                rel="noopener"
+              >
+                @{sp.twitter}
+              </a>
+            )}
+          </li>
+        ))
+      }
+    </ul>
+
+    <canvas
+      id="now-banner"
+      class="banner"
+      width={BANNER.w}
+      height={BANNER.h}
+      role="img"
+      aria-label={`${session.title}, by ${session.speakers.map((s) => s.name).join(" & ")}`}
+      data-logo={logo.src}></canvas>
+
+    <div class="actions">
+      <Button
+        text="Post to X"
+        href={postUrl(session)}
+        target="_blank"
+        size="lg"
+        id="post-to-x"
+      />
+      <Button
+        text="Session details"
+        href={`/session/${session.slug}`}
+        variant="ghost"
+        size="lg"
+      />
+    </div>
+    <p class="post-status" id="post-status" role="status"></p>
+  </article>
+
+  <p
+    class="hint"
+    id="session-nav"
+    data-left={nav.left}
+    data-right={nav.right}
+    data-up={nav.up}
+    data-down={nav.down}
+  >
+    <kbd>←</kbd><kbd>→</kbd> parallel sessions · <kbd>↑</kbd><kbd>↓</kbd> time slots
+    · <kbd>Esc</kbd> back
+  </p>
+
+  <script type="application/json" id="now-session" set:html={json} />
+</Layout>
+
+<script>
+  import { drawNowBanner } from "../../helpers/now/banner";
+  import { postUrl } from "../../helpers/now/post";
+  import { prefetch } from "astro:prefetch";
+
+  const canvas = document.getElementById("now-banner") as HTMLCanvasElement;
+  const session = JSON.parse(
+    document.getElementById("now-session")!.textContent!,
+  );
+  // The PNG is made as soon as the banner is drawn, so it's ready by the click.
+  const png = drawNowBanner(canvas, session, canvas.dataset.logo!).then(
+    () =>
+      new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error("toBlob failed"))),
+          "image/png",
+        ),
+      ),
+  );
+  png.catch(() => {});
+
+  const status = document.getElementById("post-status")!;
+
+  // X's post link can't carry an image, so the banner goes to the clipboard
+  // for the visitor to paste in. Where that's not possible, it's downloaded.
+  async function copyBanner() {
+    try {
+      if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write)
+        throw new Error("Can't copy images here");
+      // Hand over the promise as-is: Safari requires the write to start in the click.
+      await navigator.clipboard.write([
+        new ClipboardItem({ "image/png": png }),
+      ]);
+      status.textContent =
+        "The banner is copied. Paste it into your post (Ctrl/⌘+V).";
+    } catch {
+      try {
+        const url = URL.createObjectURL(await png);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `rs26-${session.slug.slice(0, 60)}.png`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        status.textContent =
+          "The banner couldn't be copied here, so it was downloaded. Attach it to your post.";
+      } catch {
+        status.textContent = "";
+      }
+    }
+  }
+
+  // A fresh random emoji for every post. The click handler runs before the
+  // browser follows the link; the href built with the page is the no-JS one.
+  const post = document.getElementById("post-to-x") as HTMLAnchorElement;
+  post.addEventListener("click", () => {
+    post.href = postUrl(session);
+    copyBanner();
+  });
+
+  const back = document.getElementById("back-to-now") as HTMLAnchorElement;
+
+  // Arrow keys: to the neighboring sessions, worked out at build time. The
+  // direction name is what the view-transition styles below slide by.
+  const nav = document.getElementById("session-nav")!.dataset;
+  const moves: Record<string, [string | undefined, string]> = {
+    ArrowLeft: [nav.left, "left"],
+    ArrowRight: [nav.right, "right"],
+    ArrowUp: [nav.up, "up"],
+    ArrowDown: [nav.down, "down"],
+  };
+  for (const [slug] of Object.values(moves)) if (slug) prefetch(`/now/${slug}`);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("input, textarea, select, [contenteditable]")) return;
+    // Escape is the way back out, as Enter was the way in.
+    if (e.key === "Escape") return back.click();
+    if (!(e.key in moves)) return;
+    // Consumed even with nowhere to go, so the browser doesn't act on it
+    // either (e.g. caret browsing would move focus to the first link on the
+    // page, the site logo).
+    e.preventDefault();
+    const [slug, dir] = moves[e.key];
+    if (!slug) return;
+    try {
+      sessionStorage.setItem("now-nav", dir!);
+    } catch {}
+    location.href = `/now/${slug}`;
+  });
+</script>
+
+<style lang="scss">
+  .session {
+    // Slides between session pages; see the view-transition styles below.
+    view-transition-name: now-session;
+    margin: 16px 0 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .meta {
+    margin: 0;
+    font-family: var(--rs26-mono);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--rs26-orange);
+  }
+
+  .title {
+    margin: 0;
+    color: var(--rs26-white);
+  }
+
+  .speakers {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+
+    li {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+    }
+  }
+
+  .name {
+    color: var(--rs26-blue-bright);
+    font-weight: 600;
+  }
+
+  .handle {
+    color: var(--rs26-muted);
+    font-family: var(--rs26-mono);
+    font-size: 0.9rem;
+  }
+
+  .banner {
+    width: 100%;
+    max-width: 800px;
+    height: auto;
+    aspect-ratio: 1200 / 630;
+    border-radius: 12px;
+    background: var(--rs26-navy-2);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .post-status {
+    margin: 0;
+    color: var(--rs26-mint);
+  }
+
+  .hint {
+    margin: 0 0 32px;
+    color: var(--rs26-muted);
+    font-size: 0.85rem;
+
+    kbd {
+      padding: 1px 6px;
+      margin: 0 2px;
+      border: 1px solid var(--rs26-navy-line);
+      border-radius: 4px;
+      font-family: var(--rs26-mono);
+      font-size: 0.8rem;
+    }
+
+    // Only for visitors with a keyboard and a mouse.
+    @media not ((hover: hover) and (pointer: fine)) {
+      display: none;
+    }
+  }
+</style>
+
+<style is:global>
+  /* Page-to-page slides for the arrow keys. Both pages must opt in, so this
+     only ever runs between two /now/<session> pages. The pagereveal script
+     above sets the type (left/right/up/down), or skips the transition. */
+  @view-transition {
+    navigation: auto;
+  }
+
+  /* --now-x/--now-y: where the new page comes from (1: right/below). */
+  html:active-view-transition-type(left) {
+    --now-x: -1;
+    --now-y: 0;
+  }
+  html:active-view-transition-type(right) {
+    --now-x: 1;
+    --now-y: 0;
+  }
+  html:active-view-transition-type(up) {
+    --now-x: 0;
+    --now-y: -1;
+  }
+  html:active-view-transition-type(down) {
+    --now-x: 0;
+    --now-y: 1;
+  }
+
+  /* Same motion as the slot changes on /now. */
+  ::view-transition-old(now-session) {
+    animation: now-nav-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+  ::view-transition-new(now-session) {
+    animation: now-nav-in 420ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+  }
+
+  @keyframes now-nav-out {
+    to {
+      opacity: 0;
+      transform: translate(
+          calc(var(--now-x, 0) * -64px),
+          calc(var(--now-y, 0) * -64px)
+        )
+        scale(0.97);
+    }
+  }
+
+  @keyframes now-nav-in {
+    from {
+      opacity: 0;
+      transform: translate(
+          calc(var(--now-x, 0) * 72px),
+          calc(var(--now-y, 0) * 72px)
+        )
+        scale(0.97);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(now-session),
+    ::view-transition-new(now-session) {
+      animation: none;
+    }
+  }
+</style>

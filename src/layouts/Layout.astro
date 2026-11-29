@@ -158,6 +158,9 @@ const ogUrl = share ? canonicalUrl : "https://summit2026.reversim.com/";
 
     {schema && !isBlocked && !isNotFound && <JsonLd schema={schema} />}
 
+    <!-- Anything a page needs in <head>, e.g. an early script. -->
+    <slot name="head" />
+
     {loadAnalytics && <GoogleAnalytics />}
     <script>
       import { initAnalytics } from "../helpers/analytics";
