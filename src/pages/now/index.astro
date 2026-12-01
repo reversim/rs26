@@ -488,15 +488,17 @@ const sessions = await getNowSessions();
     // Slot changes animate this list; see the ::view-transition rules at the end.
     view-transition-name: now-cards;
     list-style: none;
-    // Room for the pager floating over the bottom of the screen.
-    margin: 0 0 calc(120px + env(safe-area-inset-bottom));
-    padding: 0;
+    // Room for the pager floating over the bottom of the screen. Padding, not
+    // margin: a bottom margin collapses out through <body> into <html>
+    // (height: 100%) and stops counting toward the scrollable height.
+    margin: 0;
+    padding: 0 0 calc(120px + env(safe-area-inset-bottom));
     display: grid;
     gap: 16px;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
 
     @media (hover: hover) and (pointer: fine) {
-      margin-bottom: 48px;
+      padding-bottom: 48px;
     }
   }
 

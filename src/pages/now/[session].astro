@@ -135,7 +135,6 @@ const json = JSON.stringify(session).replace(/</g, "\\u003c");
 
 <script>
   import { drawNowBanner } from "../../helpers/now/banner";
-  import { postUrl } from "../../helpers/now/post";
   import { prefetch } from "astro:prefetch";
 
   const canvas = document.getElementById("now-banner") as HTMLCanvasElement;
@@ -184,13 +183,8 @@ const json = JSON.stringify(session).replace(/</g, "\\u003c");
     }
   }
 
-  // A fresh random emoji for every post. The click handler runs before the
-  // browser follows the link; the href built with the page is the no-JS one.
-  const post = document.getElementById("post-to-x") as HTMLAnchorElement;
-  post.addEventListener("click", () => {
-    post.href = postUrl(session);
-    copyBanner();
-  });
+  // Runs before the browser follows the link to X.
+  document.getElementById("post-to-x")!.addEventListener("click", copyBanner);
 
   const back = document.getElementById("back-to-now") as HTMLAnchorElement;
 

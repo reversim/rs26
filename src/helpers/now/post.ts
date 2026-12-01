@@ -1,11 +1,11 @@
 // The "Post to X" text on a /now/<session> page, in Hebrew:
 //
-//   🎤 בשעה 11:10 ב A10 נשמע את @alice מדבר על:
-//   Stop Lying to Your Agent!
+//   מי? @alice
+//   איפה: Main hall (A10)
+//   מתי: 11:10
 //
-// The emoji is picked at random from EMOJIS each time, so posts vary.
+//   Stop Lying to Your Agent!
 
-import { roomNumber } from "../../config/rooms";
 import type { NowSession, NowSpeaker } from "./data";
 
 /** "@alice, Bob Cohen ו-@carol": X handles where given, names otherwise. */
@@ -15,38 +15,14 @@ export function xMentions(speakers: NowSpeaker[]) {
   return `${list.slice(0, -1).join(", ")} ו-${list[list.length - 1]}`;
 }
 
-export const EMOJIS = [
-  // On stage
-  "🎤",
-  "🎙️",
-  // Announcement
-  "📣",
-  "📢",
-  // Important
-  "📌",
-  "❗",
-  // It's going to be great
-  "🔥",
-  "🚀",
-  "⚡",
-  "💡",
-  "✨",
-  "🌟",
-  "🤩",
-  "🎉",
-  "🙌",
-];
+export const postText = (session: NowSession) =>
+  [
+    `מי? ${xMentions(session.speakers)}`,
+    `איפה: ${session.room}`,
+    `מתי: ${session.start}`,
+    "",
+    session.title,
+  ].join("\n");
 
-export const randomEmoji = (random = Math.random) =>
-  EMOJIS[Math.floor(random() * EMOJIS.length)];
-
-export function postText(session: NowSession, emoji = randomEmoji()) {
-  const talking = session.speakers.length > 1 ? "מדברים" : "מדבר";
-  return (
-    `${emoji} בשעה ${session.start} ב ${roomNumber(session.room)} נשמע את ` +
-    `${xMentions(session.speakers)} ${talking} על:\n${session.title}`
-  );
-}
-
-export const postUrl = (session: NowSession, emoji = randomEmoji()) =>
-  `https://x.com/intent/post?text=${encodeURIComponent(postText(session, emoji))}`;
+export const postUrl = (session: NowSession) =>
+  `https://x.com/intent/post?text=${encodeURIComponent(postText(session))}`;
