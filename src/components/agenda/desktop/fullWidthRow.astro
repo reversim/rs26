@@ -145,9 +145,9 @@ const isSession =
           border-right: none;
         }
 
-        // Lift the row whose calendar menu is open: otherwise the next row
-        // paints over the part of the menu hanging below this one.
-        &:has(:global(.calendar-dropdown.show)) {
+        // Lift the row whose share or calendar menu is open: otherwise the
+        // next row paints over the part of the menu hanging below this one.
+        &:has(:global(.share-dropdown.show), :global(.calendar-dropdown.show)) {
           z-index: 2;
         }
       }

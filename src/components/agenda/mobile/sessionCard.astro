@@ -130,6 +130,13 @@ const { session: sessions } = Astro.props;
       transition: all 0.3s var(--rs26-ease);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 
+      // The filters give every card an inline transform, which traps its
+      // menus in the card's own layer. Lift the card whose share or calendar
+      // menu is open, or the next card paints over the part hanging below.
+      &:has(:global(.share-dropdown.show), :global(.calendar-dropdown.show)) {
+        z-index: 2;
+      }
+
       &:hover {
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
         border-color: var(--rs26-navy-line) !important;
