@@ -58,9 +58,12 @@ export const star = (title: string, pressed?: boolean) =>
   agenda.getByRole("button", { name: `Like ${title}`, pressed });
 export const calendarButton = (title: string, expanded?: boolean) =>
   agenda.getByRole("button", { name: `Add ${title} to calendar`, expanded });
+export const shareButton = (title: string, expanded?: boolean) =>
+  agenda.getByRole("button", { name: `Share ${title}`, expanded });
 // Only the open menu's options are visible, so the label alone is unambiguous.
 export const calendarOption = (label: string) =>
   agenda.getByRole("button", { name: label, exact: true });
+export const shareOption = calendarOption;
 // The time slot that starts at `hhmm`, in whichever layout is showing.
 export const slotAt = (hhmm: string) =>
   agenda.getByRole("group", { name: `Sessions at ${hhmm}`, exact: true });
