@@ -71,6 +71,17 @@ export const event = {
     label: "Go to agenda →",
     url: "/agenda",
   },
+  // Post-summit hero sign-off, shown in place of the agenda button.
+  farewell: {
+    label: "See You Next Year!",
+  },
+  // Hero CTA to the session recordings. Flip `display` to true once the
+  // recordings are published.
+  recordings: {
+    display: false,
+    label: "Watch summit sessions here →",
+    url: "", // TODO: recordings URL
+  },
   days: {
     options: [
       { value: "all", label: "All" },
