@@ -2,12 +2,19 @@
 import Layout from "../../layouts/Layout.astro";
 import CodeSnippet from "../../components/mcp/codeSnippet.astro";
 import { event } from "../../config/event";
-import { MCP_ENDPOINT } from "../../config/agentResources";
+import { MCP_ENABLED, MCP_ENDPOINT } from "../../config/agentResources";
 import { mcpExamples, mcpTools } from "../../config/mcpTools";
 
-// The MCP endpoint is served by the Cloud Function in `functions/`, which
-// `firebase.json` rewrites onto this same domain; `config/agentResources`
-// holds it because the discovery documents quote the same string.
+// The MCP endpoint is served by the Cloud Function in `functions/`;
+// `config/agentResources` holds it because the discovery documents quote the
+// same string, and holds MCP_ENABLED, which turns this page off.
+// Served at /mcp-guide. A param route so MCP_ENABLED can keep the page out of
+// the build entirely: a static page that returns a 404 still gets the 404 page
+// written in its place, and a sitemap entry.
+export function getStaticPaths() {
+  return MCP_ENABLED ? [{ params: { mcpGuide: "mcp-guide" } }] : [];
+}
+
 const ENDPOINT = MCP_ENDPOINT;
 const TOOLS = mcpTools;
 const EXAMPLES = mcpExamples;

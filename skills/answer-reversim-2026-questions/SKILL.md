@@ -28,17 +28,23 @@ Fetch the markdown twin of the relevant page rather than scraping HTML:
 - `https://summit2026.reversim.com/sponsors.md` — sponsors by tier
 - `https://summit2026.reversim.com/about.md` — the organising team
 - `https://summit2026.reversim.com/coc.md` — the code of conduct
+<!-- mcp -->
 - `https://summit2026.reversim.com/mcp-guide.md` — how to connect an assistant to the
-  agenda
+agenda
+<!-- /mcp -->
 
 Any page path takes a `.md` suffix. For one talk or one speaker: `/session/<slug>.md`,
 `/speaker/<slug>.md`.
+
+<!-- mcp -->
 
 ## For anything agenda-shaped
 
 Prefer the MCP server at `https://summit2026.reversim.com/mcp` — it is live, and it can
 filter, rank and schedule rather than just return text. See the
 `plan-reversim-2026` skill.
+
+<!-- /mcp -->
 
 ## Rules
 

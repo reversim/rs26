@@ -1,6 +1,8 @@
 // Single source of truth for the primary navigation links.
 // Consumed by both the desktop header bar (header.astro) and the mobile
 // drawer (header/navDrawer.astro) so the two can never drift apart.
+import { MCP_ENABLED } from "./agentResources";
+
 export interface NavLink {
   href: string;
   label: string;
@@ -13,7 +15,7 @@ export const navLinks: NavLink[] = [
   { href: "/agenda", label: "Agenda" },
   { href: "/#venue", label: "Venue" },
   { href: "/about", label: "Team" },
-  { href: "/mcp-guide", label: "MCP" },
+  ...(MCP_ENABLED ? [{ href: "/mcp-guide", label: "MCP" }] : []),
 ];
 
 // Marks the drawer link for the section the visitor is currently in.
