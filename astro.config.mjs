@@ -13,8 +13,9 @@ export default defineConfig({
   // built as `about/index.html`: the site used to 301 `/about` -> `/about/`,
   // browsers cache that indefinitely, so `/about/` must keep serving the page
   // (never redirect it to `/about`, which loops for returning visitors).
-  // Firebase serves both forms as 200; Layout.astro sets the canonical URL
-  // and tidies the address bar.
+  // GitHub Pages answers `/about` with a 301 to `/about/` (the same direction
+  // as the old cached redirect, so nothing loops); Layout.astro sets the
+  // canonical URL and tidies the address bar.
   trailingSlash: "never",
   // Astro 7 defaults to JSX-style whitespace stripping, which can glue inline
   // elements together; keep the pre-7 behavior our templates were written for.

@@ -8,7 +8,12 @@ import { event } from "../../config/event";
 import { venue } from "../../config/venue";
 import { coc } from "../../config/coc";
 import { mcpExamples, mcpTools } from "../../config/mcpTools";
-import { MCP_ENDPOINT, ORG, SITE_URL } from "../../config/agentResources";
+import {
+  MCP_ENABLED,
+  MCP_ENDPOINT,
+  ORG,
+  SITE_URL,
+} from "../../config/agentResources";
 import { getTrackName } from "../data/getAgenda";
 import type { AgendaSpeaker } from "../../types/agenda";
 import type { Talk } from "../../types/session";
@@ -132,14 +137,16 @@ export function homeMarkdown({
     "- [Sponsors](/sponsors.md): who backs the summit",
     "- [Team](/about.md): the volunteers running it",
     "- [Code of conduct](/coc.md)",
-    "- [MCP guide](/mcp-guide.md): connect an AI assistant to the agenda",
+    MCP_ENABLED &&
+      "- [MCP guide](/mcp-guide.md): connect an AI assistant to the agenda",
     "",
     "## For agents",
     "",
-    `This site runs a read-only MCP server at ${MCP_ENDPOINT} (streamable HTTP, no ` +
-      "authentication). Prefer it over scraping: it can search the agenda, rank talks " +
-      "against an attendee's interests, build a clash-free schedule and emit an .ics file.",
-    "",
+    MCP_ENABLED &&
+      `This site runs a read-only MCP server at ${MCP_ENDPOINT} (streamable HTTP, no ` +
+        "authentication). Prefer it over scraping: it can search the agenda, rank talks " +
+        "against an attendee's interests, build a clash-free schedule and emit an .ics file.",
+    MCP_ENABLED && "",
     "See [/llms.txt](/llms.txt) for the machine-readable index and [/agents.md](/agents.md) " +
       "for when to use which resource.",
   );
