@@ -1,6 +1,7 @@
 ---
 import { Image } from "astro:assets";
 import logo from "../../assets/rs-26-logo.png";
+import Youtube from "../../assets/socials/youtube.svg";
 import { event } from "../../config/event";
 import { navLinks } from "../../config/nav";
 import { getAgendaCurrentDay } from "../../helpers/data/getAgendaCurrentDay";
@@ -38,6 +39,24 @@ const currentDayUrl = await getAgendaCurrentDay();
       }
       <span class="head-date">{event.dates}</span>
     </div>
+    {
+      event.recordings.display && (
+        <a
+          class="watch"
+          href={event.recordings.url}
+          target="_blank"
+          rel="noopener"
+          aria-label={event.recordings.ariaLabel}
+          {...analyticsAttrs(AnalyticsEvent.ButtonClick, {
+            button_id: ButtonId.HeaderWatchSessions,
+            button_href: event.recordings.url,
+          })}
+        >
+          <Youtube class="watch-icon" aria-hidden="true" />
+          <span class="watch-label">{event.recordings.headerLabel}</span>
+        </a>
+      )
+    }
     <button
       class="nav-toggle"
       type="button"
@@ -98,16 +117,83 @@ const currentDayUrl = await getAgendaCurrentDay();
     display: flex;
     align-items: center;
     gap: 6px;
+    margin-left: auto;
 
     @media screen and (max-width: $breakpoint-large) {
       display: none;
+    }
+
+    // Between the hamburger tier and 1200px the bar is too tight for the
+    // links, the date and the watch button together.
+    @media screen and (min-width: #{$breakpoint-large + 1}) and (max-width: #{$breakpoint-x-large - 1}) {
+      .head-date {
+        display: none;
+      }
+    }
+  }
+
+  // YouTube playlist link. Shows its label from 1200px on desktop and on
+  // phones 390px and wider; elsewhere it is icon-only (the aria-label names it).
+  .watch {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5em;
+    height: 36px;
+    min-width: 36px;
+    padding: 0 0.95em;
+    border-radius: 999px;
+    font-family: var(--rs26-body);
+    font-weight: 700;
+    font-size: 0.88rem;
+    white-space: nowrap;
+    color: var(--rs26-white);
+    background: rgba(240, 122, 35, 0.12);
+    border: 1.5px solid var(--rs26-orange);
+    transition:
+      background 0.2s,
+      box-shadow 0.25s var(--rs26-ease);
+
+    &:hover {
+      color: var(--rs26-white);
+      background: rgba(240, 122, 35, 0.24);
+      box-shadow: 0 8px 22px -10px rgba(240, 122, 35, 0.75);
+    }
+
+    .watch-icon {
+      width: 18px;
+      height: 18px;
+      flex: 0 0 auto;
+      color: var(--rs26-orange);
+    }
+
+    // Same 44px tap-target trick as the menu toggle.
+    position: relative;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -4px;
+    }
+
+    @media screen and (max-width: $breakpoint-large) {
+      margin-left: auto;
+    }
+
+    @media screen and (max-width: 389px),
+      screen and (min-width: #{$breakpoint-large + 1}) and (max-width: #{$breakpoint-x-large - 1}) {
+      width: 36px;
+      padding: 0;
+
+      .watch-label {
+        display: none;
+      }
     }
   }
 
   .nav-toggle {
     display: none;
     position: relative;
-    margin-left: auto;
     flex: 0 0 auto;
     flex-direction: column;
     align-items: center;

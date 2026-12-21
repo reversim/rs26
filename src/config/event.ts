@@ -75,12 +75,14 @@ export const event = {
   farewell: {
     label: "See You Next Year!",
   },
-  // Hero CTA to the session recordings. Flip `display` to true once the
-  // recordings are published.
+  // The session recordings on YouTube: the hero CTA and the header button.
+  // `display` switches both.
   recordings: {
-    display: false,
-    label: "Watch summit sessions here →",
-    url: "", // TODO: recordings URL
+    display: true,
+    label: "Watch summit sessions here",
+    headerLabel: "Watch sessions",
+    ariaLabel: "Watch summit sessions on YouTube",
+    url: "https://www.youtube.com/playlist?list=PLVngI9hMjyTM",
   },
   days: {
     options: [
