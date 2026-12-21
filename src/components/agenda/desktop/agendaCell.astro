@@ -94,6 +94,12 @@ const { cells, currentDay, desiredRooms } = Astro.props;
       border-right: none;
     }
 
+    // Every cell is its own layer (z-index: 1), so lift the one whose menu is
+    // open, or the cells after it paint over the part hanging below.
+    &:has(:global(.share-dropdown.show), :global(.calendar-dropdown.show)) {
+      z-index: 2;
+    }
+
     .session-content {
       height: 100%;
       background: var(--rs26-panel-2);
@@ -129,7 +135,7 @@ const { cells, currentDay, desiredRooms } = Astro.props;
         line-height: 1.3;
         margin: 0 0 12px 0;
         color: var(--rs26-white);
-        padding-right: 40px;
+        padding-right: 80px;
 
         a {
           color: inherit;
