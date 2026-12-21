@@ -71,6 +71,19 @@ export const event = {
     label: "Go to agenda →",
     url: "/agenda",
   },
+  // Post-summit hero sign-off, shown in place of the agenda button.
+  farewell: {
+    label: "See You Next Year!",
+  },
+  // The session recordings on YouTube: the hero CTA and the header button.
+  // `display` switches both.
+  recordings: {
+    display: true,
+    label: "Watch summit sessions here",
+    headerLabel: "Watch sessions",
+    ariaLabel: "Watch summit sessions on YouTube",
+    url: "https://www.youtube.com/playlist?list=PLVngI9hMjyTM",
+  },
   days: {
     options: [
       { value: "all", label: "All" },
