@@ -59,7 +59,7 @@ export const event = {
   // live — until then the hero keeps showing the "opening soon" pill and
   // the bar stays off. Set `url` to the real registration link first.
   registration: {
-    display: true,
+    display: false,
     label: "Register now →",
     url: "https://ti.to/reversim-summit/2026/",
     announcement: "Registration for RS26 is open — grab your spot.",
@@ -68,8 +68,21 @@ export const event = {
     notice: undefined as string | undefined,
   },
   agenda: {
-    label: "Go to agenda",
+    label: "Go to agenda →",
     url: "/agenda",
+  },
+  // Post-summit hero sign-off, shown in place of the agenda button.
+  farewell: {
+    label: "See You Next Year!",
+  },
+  // The session recordings on YouTube: the hero CTA and the header button.
+  // `display` switches both.
+  recordings: {
+    display: true,
+    label: "Watch summit sessions here",
+    headerLabel: "Watch sessions",
+    ariaLabel: "Watch summit sessions on YouTube",
+    url: "https://www.youtube.com/playlist?list=PLVngI9hMjyTM",
   },
   days: {
     options: [

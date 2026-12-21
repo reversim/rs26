@@ -40,7 +40,7 @@ function dayLabels(day: number): DayLabels {
   };
 }
 
-function twitterHandle(speaker?: AgendaSpeaker) {
+export function twitterHandle(speaker?: AgendaSpeaker) {
   const link = speaker?.links?.find((l) => l.linkType === "Twitter");
   return link?.url.match(/(?:twitter|x)\.com\/@?([A-Za-z0-9_]+)/)?.[1] ?? null;
 }

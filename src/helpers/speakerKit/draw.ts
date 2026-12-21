@@ -667,6 +667,7 @@ export {
   resolveFonts,
   rng,
   rr,
+  setFont,
   sharedSize,
   stack,
 };

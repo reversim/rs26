@@ -15,6 +15,7 @@ const { currentDay, availableDays } = Astro.props;
   data-day-slug={currentDay.slug}
   data-conference-days={availableDays.map((day) => day.slug).join(",")}
 >
+  <span class="live-dot" aria-hidden="true"></span>
   <span>What's on now?</span>
 </button>
 
@@ -205,20 +206,58 @@ const { currentDay, availableDays } = Astro.props;
     transition: all 0.3s var(--rs26-ease);
     box-shadow: 0 8px 22px -8px rgba(240, 122, 35, 0.7);
 
-    position: sticky;
-    top: 100%;
-    transform: translateY(calc(-100% - 10px)) translateX(-10px);
-    left: 100%;
+    position: fixed;
+    right: 10px;
+    bottom: 10px;
     z-index: 9999;
 
     &:hover {
-      transform: translateY(calc(-100% - 8px)) translateX(-10px);
+      transform: translateY(-2px);
     }
 
     @media (max-width: 768px) {
-      font-size: 14px;
-      padding: 8px 16px;
-      // width: 100%;
+      min-height: 44px;
+      padding: 11px 20px;
+      font-size: 15px;
+      letter-spacing: 0.01em;
+      box-shadow:
+        0 10px 26px -8px rgba(240, 122, 35, 0.8),
+        0 0 0 3px rgba(240, 122, 35, 0.18);
+      right: 14px;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+
+      &:hover {
+        transform: none;
+      }
+
+      &:active {
+        filter: brightness(0.95);
+      }
+    }
+  }
+
+  .live-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-inline-end: 8px;
+    vertical-align: 1px;
+    border-radius: 50%;
+    background-color: var(--rs26-white);
+    animation: live-pulse 2s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  @keyframes live-pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7);
+    }
+    50% {
+      box-shadow: 0 0 0 4px rgba(255, 255, 255, 0);
     }
   }
 </style>

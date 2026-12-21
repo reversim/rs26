@@ -60,10 +60,11 @@ export default defineConfig({
     },
   ],
   integrations: [
-    // The speaker and moderator kits are shared directly and kept out of search.
+    // The speaker kit is shared with speakers directly and kept out of search.
+    // /now/<session> pages repeat /session/<session> for sharing; /now stays.
     sitemap({
       filter: (page) =>
-        !page.includes("/speaker-kit") && !page.includes("/moderator-kit"),
+        !page.includes("/speaker-kit") && !/\/now\/./.test(page),
     }),
   ],
 });

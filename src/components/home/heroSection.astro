@@ -30,7 +30,7 @@ import {
         )
       }
       {
-        event.registration.display ? (
+        event.registration.display && (
           <Button
             variant="orange"
             text={event.registration.label}
@@ -40,18 +40,19 @@ import {
               registration_href: event.registration.url,
             })}
           />
-        ) : (
-          <span class="reg-soon">
-            <i class="dot" aria-hidden="true" />
-            Registration opening soon
-          </span>
         )
       }
-      <Button
-        variant="ghost"
-        text={event.agenda.label}
-        href={event.agenda.url}
-      />
+      {
+        event.recordings.display && (
+          <Button
+            variant="orange"
+            text={event.recordings.label}
+            href={event.recordings.url}
+            target="_blank"
+          />
+        )
+      }
+      <span class="reg-soon">{event.farewell.label}</span>
     </div>
     <div class="meta-row">
       <span><b>{event.dates}</b></span>

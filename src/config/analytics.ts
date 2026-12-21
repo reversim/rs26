@@ -43,8 +43,10 @@ export const RegistrationSource = {
 // Buttons that aren't the shared <Button> component get a stable id here.
 export const ButtonId = {
   NavMenuToggle: "nav_menu_toggle",
+  HeaderWatchSessions: "header_watch_sessions",
   CarouselPrev: "carousel_prev",
   CarouselNext: "carousel_next",
+  McpCopySnippet: "mcp_copy_snippet",
 } as const;
 
 type ValueOf<T> = T[keyof T];

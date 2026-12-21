@@ -2,14 +2,20 @@
 import type { AgendaSession } from "../../types/agenda";
 import AddToCalendarButton from "./addToCalendarButton.astro";
 import LikeTalkButton from "./likeTalkButton.astro";
+import ShareTalkButton from "./shareTalkButton.astro";
 
 interface Props {
   session: AgendaSession;
 }
 const { session } = Astro.props;
+
+// Only real talks have a /session page to share; breaks, "Opening Words" and
+// the grouped Ignites card don't.
+const shareable = !session.isServiceSession && !session.isLightningGroup;
 ---
 
 <div class="talk-actions">
+  {shareable && <ShareTalkButton session={session} />}
   <AddToCalendarButton session={session} />
   <LikeTalkButton sessionId={session.id} sessionTitle={session.title} />
 </div>
@@ -19,5 +25,8 @@ const { session } = Astro.props;
     position: absolute;
     top: 10px;
     right: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
 </style>

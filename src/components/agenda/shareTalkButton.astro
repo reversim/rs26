@@ -1,0 +1,270 @@
+---
+import type { AgendaSession } from "../../types/agenda";
+import {
+  SHARE_NETWORKS,
+  SHARE_NETWORK_LABELS,
+  type ShareSessionData,
+} from "../../helpers/agenda/shareSession";
+import Share from "../../assets/agenda/share.svg";
+
+interface Props {
+  session: AgendaSession;
+}
+
+const { session } = Astro.props;
+
+const COPY_LABEL = "Copy link";
+
+const shareData: ShareSessionData = {
+  title: session.title,
+  speakers: session.speakers.map((s) => s.fullName || s.name || ""),
+};
+---
+
+<div class="share-wrapper">
+  <button
+    class="share-btn"
+    data-share={JSON.stringify(shareData)}
+    aria-label={`Share ${session.title}`}
+    aria-expanded="false"
+  >
+    <Share />
+  </button>
+
+  <div class="share-dropdown">
+    {
+      SHARE_NETWORKS.map((network) => (
+        <button class="share-option" data-action={network}>
+          {SHARE_NETWORK_LABELS[network]}
+        </button>
+      ))
+    }
+    <button class="share-option" data-action="copy" data-label={COPY_LABEL}>
+      {COPY_LABEL}
+    </button>
+    <!-- Shown by the script where the browser has a system share sheet. -->
+    <button class="share-option native" data-action="native" hidden>
+      More…
+    </button>
+  </div>
+</div>
+
+<script>
+  import {
+    SHARE_NETWORKS,
+    sessionPageUrl,
+    shareText,
+    shareUrl,
+    type ShareNetwork,
+    type ShareSessionData,
+  } from "../../helpers/agenda/shareSession";
+
+  // How long "Copied!" shows before the menu closes.
+  const COPIED_MS = 1500;
+
+  const isNetwork = (value: string): value is ShareNetwork =>
+    (SHARE_NETWORKS as readonly string[]).includes(value);
+
+  function closeDropdown(dropdown: Element) {
+    dropdown.classList.remove("show");
+    dropdown
+      .closest(".share-wrapper")
+      ?.querySelector(".share-btn")
+      ?.setAttribute("aria-expanded", "false");
+  }
+
+  // The old way to copy: select the text in a hidden field and copy it. It
+  // must run inside the tap itself (before any await) or iOS refuses it.
+  function copyWithSelection(text: string): boolean {
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.readOnly = true;
+    field.style.cssText = "position: fixed; top: 0; opacity: 0;";
+    document.body.append(field);
+    field.select();
+    field.setSelectionRange(0, text.length); // iOS ignores select() alone
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch {
+      copied = false;
+    }
+    field.remove();
+    return copied;
+  }
+
+  // navigator.clipboard only exists on https (and localhost), so a phone
+  // browsing the dev server over the LAN has to use the old way.
+  async function copyText(text: string): Promise<boolean> {
+    if (!window.isSecureContext || !navigator.clipboard) {
+      return copyWithSelection(text);
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return copyWithSelection(text);
+    }
+  }
+
+  async function copyLink(
+    option: HTMLElement,
+    dropdown: Element,
+    session: ShareSessionData,
+  ) {
+    const label = option.dataset.label ?? "";
+    const copied = await copyText(sessionPageUrl(session.title));
+    option.textContent = copied ? "Copied!" : "Couldn't copy";
+    setTimeout(() => {
+      option.textContent = label;
+      closeDropdown(dropdown);
+    }, COPIED_MS);
+  }
+
+  function shareWithSystem(session: ShareSessionData) {
+    navigator
+      .share({
+        title: session.title,
+        text: shareText(session),
+        url: sessionPageUrl(session.title),
+      })
+      .catch(() => {}); // The user closed the share sheet.
+  }
+
+  function setupShare() {
+    const hasSystemShare = typeof navigator.share === "function";
+
+    document.querySelectorAll<HTMLElement>(".share-btn").forEach((button) => {
+      const dropdown = button
+        .closest(".share-wrapper")
+        ?.querySelector(".share-dropdown");
+      if (!button.dataset.share || !dropdown) return;
+      const session: ShareSessionData = JSON.parse(button.dataset.share);
+
+      // The OS share sheet reaches apps the list doesn't (Slack, Telegram…).
+      if (hasSystemShare) {
+        dropdown.querySelector(".native")?.removeAttribute("hidden");
+      }
+
+      button.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = dropdown.classList.toggle("show");
+        button.setAttribute("aria-expanded", String(isOpen));
+        document.querySelectorAll(".share-dropdown.show").forEach((d) => {
+          if (d !== dropdown) closeDropdown(d);
+        });
+      });
+
+      dropdown
+        .querySelectorAll<HTMLElement>(".share-option")
+        .forEach((option) => {
+          option.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const action = option.dataset.action ?? "";
+            if (action === "copy") {
+              copyLink(option, dropdown, session);
+              return;
+            }
+            closeDropdown(dropdown);
+            if (isNetwork(action)) {
+              window.open(shareUrl(action, session), "_blank", "noopener");
+            } else if (action === "native") {
+              shareWithSystem(session);
+            }
+          });
+        });
+    });
+
+    document.addEventListener("click", () => {
+      document.querySelectorAll(".share-dropdown.show").forEach(closeDropdown);
+    });
+  }
+
+  setupShare();
+</script>
+
+<style lang="scss">
+  .share-wrapper {
+    position: relative;
+    display: inline-block;
+
+    svg {
+      width: 20px;
+      height: 20px;
+      transition: all 0.2s ease;
+    }
+
+    @media screen and (min-width: 768px) {
+      &:hover svg {
+        stroke: var(--rs26-blue-bright);
+      }
+    }
+  }
+
+  .share-btn {
+    display: flex;
+    align-items: center;
+    color: var(--rs26-muted-3);
+    background: none;
+    border: none;
+    padding: 0;
+    border-radius: 4px;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--rs26-blue-bright);
+      outline-offset: 2px;
+    }
+  }
+
+  .share-dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    background: var(--rs26-panel-menu);
+    border: 1px solid rgba(108, 140, 199, 0.3);
+    border-radius: 8px;
+    overflow: hidden; // round the hover highlight of the first & last option
+    box-shadow:
+      0 2px 4px rgba(0, 0, 0, 0.25),
+      0 12px 28px rgba(0, 0, 0, 0.55),
+      0 24px 48px -12px rgba(0, 0, 0, 0.5);
+    min-width: 160px;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    transition: all 0.2s ease;
+    z-index: 1000;
+
+    &.show {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+  }
+
+  .share-option {
+    display: flex;
+    width: 100%;
+    padding: 12px 16px;
+    background: transparent;
+    border: none;
+    text-align: left;
+    font-size: 14px;
+    color: var(--rs26-text);
+    cursor: pointer;
+    transition: background 0.2s ease;
+
+    &[hidden] {
+      display: none;
+    }
+
+    &:not(:first-child) {
+      border-top: 1px solid rgba(108, 140, 199, 0.18);
+    }
+
+    &:hover {
+      background: rgba(108, 140, 199, 0.18);
+    }
+  }
+</style>
