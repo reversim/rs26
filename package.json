@@ -7,7 +7,6 @@
     "build": "astro build",
     "astro-check": "astro check",
     "preview": "astro preview",
-    "deploy:preview": "node scripts/deploy-preview.mjs",
     "test": "vitest run",
     "test:ci": "vitest run --browser.headless",
     "lint": "prettier --check .",

@@ -87,7 +87,7 @@ const ogUrl = share ? canonicalUrl : "https://summit2026.reversim.com/";
     <link rel="sitemap" href="/sitemap-index.xml" />
     <!--
       The machine-readable side of the site: a markdown twin of this page, the
-      llms.txt index, and the ARD catalog that points at our MCP server.
+      llms.txt index, and the ARD catalog.
     -->
     {
       markdownUrl && (
@@ -110,9 +110,9 @@ const ogUrl = share ? canonicalUrl : "https://summit2026.reversim.com/";
 
     {!isBlocked && !isNotFound && <link rel="canonical" href={canonicalUrl} />}
     <!--
-      Browsers that cached the old `/page` -> `/page/` 301 land on the slash
-      form, which Firebase serves as-is. Tidy the address bar without a
-      redirect; an HTTP redirect here would loop.
+      GitHub Pages (and browsers that cached the old `/page` -> `/page/` 301)
+      land on the slash form. Tidy the address bar without a redirect; an HTTP
+      redirect here would loop.
     -->
     <script is:inline>
       if (/.\/$/.test(location.pathname)) {

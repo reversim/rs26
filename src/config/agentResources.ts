@@ -1,10 +1,18 @@
 // The machine-readable surface of the site: what an AI agent can discover,
-// fetch and call. Keep this in step with firebase.json (the `/mcp` rewrite and
-// the `Link` response headers) and with src/pages/mcp-guide.
+// fetch and call. Keep this in step with src/pages/mcp-guide.
 
 export const SITE_URL = "https://summit2026.reversim.com";
 
-/** The MCP server in `functions/`, rewritten onto this domain by firebase.json. */
+/**
+ * Whether the site advertises the MCP server in `functions/`. It was served at
+ * `/mcp` through a Firebase Hosting rewrite; GitHub Pages can't proxy it, so it
+ * is off. While false, the MCP guide, the server card and the plan skill are not
+ * built, the nav drops its MCP link, and no agent-facing document mentions the
+ * server. Flip it back (and serve `MCP_ENDPOINT` again) to restore all of it.
+ */
+export const MCP_ENABLED = false;
+
+/** The MCP server in `functions/`. Only reachable while MCP_ENABLED. */
 export const MCP_ENDPOINT = `${SITE_URL}/mcp`;
 
 export const ORG = {
@@ -37,7 +45,11 @@ export const MARKDOWN_PAGES = [
   { path: "/sponsors", md: "/sponsors.md", title: "Sponsors" },
   { path: "/about", md: "/about.md", title: "Team" },
   { path: "/coc", md: "/coc.md", title: "Code of conduct" },
-  { path: "/mcp-guide", md: "/mcp-guide.md", title: "MCP guide" },
+  ...(MCP_ENABLED
+    ? ([
+        { path: "/mcp-guide", md: "/mcp-guide.md", title: "MCP guide" },
+      ] as const)
+    : []),
 ] as const;
 
 /** The markdown twin of a page, or undefined when it has none. */

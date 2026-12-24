@@ -1,10 +1,15 @@
 // The documents an agent fetches before it knows anything about us: the ARD
 // catalog, the MCP server card and the Agent Skills index. All three are built
 // from config/mcpTools and config/agentResources so they describe the server
-// that `functions/` actually ships.
+// that `functions/` actually ships — and leave it out while MCP_ENABLED is off.
 
 import { event } from "../../config/event";
-import { MCP_ENDPOINT, ORG, SITE_URL } from "../../config/agentResources";
+import {
+  MCP_ENABLED,
+  MCP_ENDPOINT,
+  ORG,
+  SITE_URL,
+} from "../../config/agentResources";
 import { mcpExamples, mcpTools } from "../../config/mcpTools";
 
 export const JSON_HEADERS = {
@@ -67,6 +72,24 @@ export function serverCard() {
   };
 }
 
+/** The ARD entry for the MCP server; only listed while MCP_ENABLED. */
+function mcpServerEntry() {
+  return {
+    identifier: "urn:air:summit2026.reversim.com:server:agenda",
+    displayName: `${event.name} agenda`,
+    type: "application/mcp-server-card+json",
+    url: SERVER_CARD_URL,
+    description:
+      `Read-only MCP server for ${event.name}: search the agenda, rank talks against an ` +
+      "attendee's interests, build a clash-free schedule, export an .ics file. " +
+      "No authentication.",
+    capabilities: mcpTools.map((tool) => tool.name),
+    representativeQueries: [...mcpExamples],
+    tags: ["conference", "agenda", "scheduling", "israel", "software"],
+    version: "1.0.0",
+  };
+}
+
 /**
  * The ARD catalog. Served at both /.well-known/ard.json and the older
  * /.well-known/ai-catalog.json, which MCP clients still read.
@@ -82,20 +105,7 @@ export function ardCatalog() {
       email: ORG.email,
     },
     entries: [
-      {
-        identifier: "urn:air:summit2026.reversim.com:server:agenda",
-        displayName: `${event.name} agenda`,
-        type: "application/mcp-server-card+json",
-        url: SERVER_CARD_URL,
-        description:
-          `Read-only MCP server for ${event.name}: search the agenda, rank talks against an ` +
-          "attendee's interests, build a clash-free schedule, export an .ics file. " +
-          "No authentication.",
-        capabilities: mcpTools.map((tool) => tool.name),
-        representativeQueries: [...mcpExamples],
-        tags: ["conference", "agenda", "scheduling", "israel", "software"],
-        version: "1.0.0",
-      },
+      ...(MCP_ENABLED ? [mcpServerEntry()] : []),
       {
         identifier: "urn:air:summit2026.reversim.com:doc:llms",
         displayName: `${event.name} site index for agents`,
@@ -103,7 +113,7 @@ export function ardCatalog() {
         url: `${SITE_URL}/llms.txt`,
         description:
           "llms.txt index of every agent-readable resource on this domain: markdown twins of " +
-          "each page, the session feed and the MCP server.",
+          `each page${MCP_ENABLED ? ", the session feed and the MCP server" : " and the session feed"}.`,
         representativeQueries: [
           "what does the reversim summit 2026 site publish for agents",
           "where is the reversim 2026 agenda in machine-readable form",
@@ -115,9 +125,11 @@ export function ardCatalog() {
         displayName: "Agent instructions",
         type: "text/markdown",
         url: `${SITE_URL}/agents.md`,
-        description:
-          "When to use the MCP server, the markdown pages and the session feed, plus the " +
-          "rules we ask agents to follow.",
+        description: MCP_ENABLED
+          ? "When to use the MCP server, the markdown pages and the session feed, plus the " +
+            "rules we ask agents to follow."
+          : "When to use the markdown pages and the session feed, plus the rules we ask " +
+            "agents to follow.",
         representativeQueries: [
           "how should an agent use the reversim 2026 site",
           "which reversim 2026 interface should i call for scheduling",
@@ -161,7 +173,8 @@ export function agentSkillsIndex() {
     version: "1.0",
     publisher: { name: ORG.name, url: SITE_URL },
     skills: [
-      {
+      // A walkthrough of the MCP tools, so it is listed only while they are.
+      MCP_ENABLED && {
         name: "plan-reversim-2026",
         description:
           `Plan an attendee's two days at ${event.name} (${event.dates}, Tel Aviv): work out ` +
@@ -185,6 +198,6 @@ export function agentSkillsIndex() {
         version: "1.0.0",
         license: "MIT",
       },
-    ],
+    ].filter((skill) => skill !== false),
   };
 }

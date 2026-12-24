@@ -10,13 +10,10 @@ concurrency:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   # The MCP server is a separate package with its own toolchain, so it is checked on its
-  # own. Note Hosting preview channels cannot host their own copy of a function: a /mcp
-  # request against a preview URL hits the live function, so there is nothing to preview
-  # here — these checks are what gate a function change.
+  # own.
   mcp-function:
     name: Validate MCP function
     runs-on: ubuntu-latest
@@ -93,8 +90,8 @@ jobs:
         working-directory: functions
         run: npm run build
 
-  validate-and-preview:
-    name: Validate and preview
+  validate:
+    name: Validate
     runs-on: ubuntu-latest
 
     steps:
@@ -127,46 +124,7 @@ jobs:
       - name: Test
         run: yarn test:ci
 
-      # Pull requests from forks don't get secrets, so they can't deploy and
-      # only need to check that the site builds.
+      # The build fetches live data and generates the agent-facing documents,
+      # so it is checked on every pull request.
       - name: Build
-        if: github.event.pull_request.head.repo.full_name != github.repository
         run: yarn build
-
-      # Builds the site as well, so same-repo pull requests build only once.
-      - name: Deploy preview
-        id: preview
-        if: github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          BRANCH: ${{ github.head_ref }}
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-        run: |
-          # Channel IDs allow lowercase letters, numbers and hyphens, and the
-          # length is capped so the channel's hostname stays a valid DNS label.
-          channel=$(printf '%s' "$BRANCH" \
-            | tr '[:upper:]' '[:lower:]' \
-            | sed -E 's/[^a-z0-9-]+/-/g; s/^-+//' \
-            | cut -c1-40 \
-            | sed -E 's/-+$//')
-
-          yarn deploy:preview "$channel" 7d
-
-          url=$(npx -y firebase-tools hosting:channel:list --json \
-            | jq -r --arg name "$channel" \
-              '.result.channels[] | select(.name | endswith("/channels/" + $name)) | .url')
-          test -n "$url"
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-
-      # Updates the same comment on every push rather than adding a new one.
-      - name: Comment preview URL on the pull request
-        if: steps.preview.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PREVIEW_URL: ${{ steps.preview.outputs.url }}
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          gh pr comment "$PR_NUMBER" --edit-last --create-if-none --body \
-            "🚀 **Preview deployed:** $PREVIEW_URL
-
-          Commit: $COMMIT_SHA. The preview expires 7 days after the last push."

@@ -5,9 +5,15 @@ Instructions for AI coding agents working in this repository.
 This repo holds two things:
 
 - **the website** for [Reversim Summit 2026](https://summit2026.reversim.com) — an Astro
-  static site in `src/`, deployed to Firebase Hosting from `dist/`;
+  static site in `src/`, deployed to GitHub Pages from `dist/` by
+  `.github/workflows/static.yml`;
 - **the conference MCP server** in `functions/` — a stateless Firebase Cloud Function
-  (gen 2) served from the site's own domain at `https://summit2026.reversim.com/mcp`.
+  (gen 2) that was served at `https://summit2026.reversim.com/mcp` through a Firebase
+  Hosting rewrite. CI no longer deploys it, and GitHub Pages can't serve it.
+  The site's MCP surface is switched off by `MCP_ENABLED` in
+  `src/config/agentResources.ts`. While it is false, the guide page (`src/pages/[mcpGuide]/`),
+  the server card, the plan skill and every agent-facing mention of `/mcp` are left out
+  of the build.
 
 If you are an agent helping an **attendee** (not editing this code), do not scrape the
 site: read <https://summit2026.reversim.com/llms.txt> and call the MCP server. See
@@ -38,15 +44,19 @@ The MCP server has its own package: `cd functions && npm test`. See
   document both need a string, it belongs in config, not in both files.
 - **Prettier** formats everything, including `.astro`. Run `npm run lint:fix` before
   committing.
-- **Deployment** is the CI workflow's job. Never run `firebase deploy` by hand.
+- **Deployment** is the CI workflow's job (`static.yml`, on every push to `main` and
+  nightly). Never deploy by hand.
 
 ## Things that will bite you
 
 - **Trailing slashes**: canonical URLs have no trailing slash, but `/page/` must keep
   serving the page. The site used to 301 `/page` → `/page/`, browsers cached it
-  forever, and redirecting back loops. See the comment in `astro.config.mjs`.
-- **`firebase.json` `ignore`**: must not contain the Firebase default `**/.*`, or
-  `dist/.well-known/` — the agent discovery documents — silently stops deploying.
+  forever, and redirecting back loops. GitHub Pages still 301s `/page` → `/page/`,
+  which is safe. See the comment in `astro.config.mjs`.
+- **Dotfiles**: `dist/.well-known/` holds the agent discovery documents. Keep
+  `actions/upload-pages-artifact` on v3 — v4 silently drops every dotfile.
+- **No custom headers or rewrites**: GitHub Pages can't set headers or proxy, so
+  there is no `/mcp` rewrite to the Cloud Function and no `Link` headers.
 - **Sessionize times** are venue-local wall time with no offset
   (`2026-11-30T09:00:00`). Israel is UTC+2 during the summit; `helpers/agents/schema.ts`
   and the JSONL feed append the offset explicitly. Do not round-trip them through UTC.
