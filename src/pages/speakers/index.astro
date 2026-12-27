@@ -24,7 +24,12 @@ const speakerCards: TeamMember[] = speakers.map((speaker) => ({
 }));
 ---
 
-<Layout havePaddingBottom={true} schema={schema}>
+<Layout
+  title="Speakers"
+  description="The speakers of Reversim Summit 2026, with their talks. Filter by day."
+  havePaddingBottom={true}
+  schema={schema}
+>
   <PageTitle
     eyebrow="Who's speaking"
     title="Our Speakers"

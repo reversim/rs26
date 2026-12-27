@@ -27,7 +27,12 @@ const schema = sessionListSchema({
 });
 ---
 
-<Layout havePaddingBottom={true} schema={schema}>
+<Layout
+  title="Sessions"
+  description="All sessions of Reversim Summit 2026: two days of engineering talks from Israel's dev community. Filter by day."
+  havePaddingBottom={true}
+  schema={schema}
+>
   <PageTitle
     eyebrow="The lineup"
     title="Our Sessions"

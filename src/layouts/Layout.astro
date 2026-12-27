@@ -5,11 +5,20 @@ import { Font } from "astro:assets";
 import { getRedirectTarget, isPreview } from "../config/redirects";
 import GoogleAnalytics from "../components/shared/googleAnalytics.astro";
 import JsonLd from "../components/shared/jsonLd.astro";
-import { OG_CARD } from "../helpers/meta";
+import { OG_CARD, SITE_NAME, excerpt } from "../helpers/meta";
 import { markdownTwin } from "../config/agentResources";
 import "../styles/global.scss";
 
 interface Props {
+  /**
+   * The page's own <title> and meta description, without the site name. Pages
+   * with a `share` preview use that instead. Search engines treat pages with
+   * the same title and description as duplicates, so every page needs one.
+   */
+  title?: string;
+  description?: string;
+  /** Path of the main copy, for a page that repeats another page's content. */
+  canonicalPath?: string;
   havePadding?: boolean;
   havePaddingBottom?: boolean;
   displayHeader?: boolean;
@@ -31,6 +40,9 @@ interface Props {
 }
 
 const {
+  title,
+  description: pageDescription,
+  canonicalPath,
   havePadding = true,
   havePaddingBottom = false,
   displayHeader = true,
@@ -40,7 +52,7 @@ const {
 
 // Public URLs have no trailing slash; see `trailingSlash` in astro.config.mjs.
 const pathname = Astro.url.pathname.replace(/\/+$/, "") || "/";
-const canonicalUrl = new URL(pathname, Astro.site);
+const canonicalUrl = new URL(canonicalPath ?? pathname, Astro.site);
 const isNotFound = pathname === "/404";
 // Agents that would rather read markdown than parse this page; see
 // src/helpers/agents/markdown.ts.
@@ -50,8 +62,14 @@ const isBlocked = redirectTarget !== undefined;
 // Redirect stubs aren't real page views, and dev/preview traffic stays out of GA.
 const loadAnalytics = import.meta.env.PROD && !isPreview && !isBlocked;
 
-const description =
+const siteDescription =
   "Reversim Summit 2026 is Israel’s leading community-driven tech conference, bringing together developers, product managers, and data scientists for top-tier content and networking.";
+const pageName = title ?? share?.title;
+const pageTitle = pageName ? `${pageName} | ${SITE_NAME}` : SITE_NAME;
+const description = excerpt(
+  pageDescription ?? share?.description ?? siteDescription,
+  200,
+);
 const ogImage = share?.image
   ? {
       url: new URL(share.image.path, Astro.site),
@@ -65,7 +83,7 @@ const ogImage = share?.image
       height: 600,
     };
 const ogTitle = share?.title ?? "Reversim 2026";
-const ogDescription = share?.description ?? description;
+const ogDescription = share?.description ?? siteDescription;
 const ogUrl = share ? canonicalUrl : "https://summit2026.reversim.com/";
 ---
 
@@ -105,7 +123,7 @@ const ogUrl = share ? canonicalUrl : "https://summit2026.reversim.com/";
     <Font cssVariable="--font-hanken-grotesk" preload />
     <Font cssVariable="--font-jetbrains-mono" />
     <meta name="generator" content={Astro.generator} />
-    <title>Reversim 2026</title>
+    <title>{pageTitle}</title>
     <meta name="description" content={description} />
 
     {!isBlocked && !isNotFound && <link rel="canonical" href={canonicalUrl} />}

@@ -3,7 +3,7 @@ import Layout from "../../layouts/Layout.astro";
 import { coc } from "../../config/coc";
 ---
 
-<Layout>
+<Layout title={coc.title} description={coc.intro}>
   <h2>{coc.title}</h2>
   <p>{coc.intro}</p>
 
