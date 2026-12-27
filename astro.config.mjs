@@ -21,6 +21,21 @@ export default defineConfig({
   // elements together; keep the pre-7 behavior our templates were written for.
   compressHTML: true,
 
+  // Sessions whose title changed after search engines indexed the page. The slug
+  // comes from the title, so the old URL needs a redirect page.
+  redirects: {
+    "/session/accidental-conversion-when-ai-completes-actions-users-never-chose":
+      "/session/accidental-conversion-when-better-optimization-leads-to-worse-outcomes",
+    "/session/accidental-conversion-when-success-hides-failure-and-how-ai-can-help":
+      "/session/accidental-conversion-when-better-optimization-leads-to-worse-outcomes",
+    "/session/forward-to-shraga-training-a-small-agent-to-handle-1m-production-logs-a-day":
+      "/session/the-curious-case-of-training-a-small-but-mighty-agent",
+    "/session/quantum-computers-are-actually-slower":
+      "/session/do-quantum-computers-try-everything-at-once",
+    "/session/the-agent-acts-the-owners-asleep-trust-and-control-for-an-always-on-ai-agent":
+      "/session/the-agent-acts-the-owner-sleeps-trust-and-control-for-an-always-on-ai-agent",
+  },
+
   image: {
     // Authorize the back office and Sessionize asset hosts so remote
     // sponsor/team/speaker images are downloaded and optimized at build time
