@@ -38,7 +38,12 @@ const schema = sessionListSchema({
 });
 ---
 
-<Layout havePadding={false} schema={schema}>
+<Layout
+  title="Agenda"
+  description="The agenda of Reversim Summit 2026: both days, all tracks, with the speaker of each session."
+  havePadding={false}
+  schema={schema}
+>
   <div class="agenda-container">
     <AgendaHero currentDay={currentDay} />
 

@@ -46,7 +46,13 @@ const socialList: Record<string, string | undefined> = {
 };
 ---
 
-<Layout havePaddingBottom={true}>
+<Layout
+  title={name}
+  description={[`${name}, Reversim Summit 2026 team`, title, bio]
+    .filter(Boolean)
+    .join(". ")}
+  havePaddingBottom={true}
+>
   <MemberPage
     type="about"
     socialList={socialList}

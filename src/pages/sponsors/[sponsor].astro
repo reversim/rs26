@@ -69,7 +69,11 @@ const carouselImagesPromise = await Promise.all(
 );
 ---
 
-<Layout havePadding={false}>
+<Layout
+  title={companyName}
+  description={`${companyName} is a sponsor of Reversim Summit 2026. Read about the company, its technology, and its open positions.`}
+  havePadding={false}
+>
   <div class="wrap">
     <a class="back" href="/#sponsors">← Back to sponsors</a>
   </div>

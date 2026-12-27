@@ -42,7 +42,11 @@ const { session, slotId, nav } = Astro.props;
 const json = JSON.stringify(session).replace(/</g, "\\u003c");
 ---
 
-<Layout>
+<Layout
+  title={`${session.title} (now)`}
+  description={`${session.title}: live view of the session at Reversim Summit 2026.`}
+  canonicalPath={`/session/${session.slug}`}
+>
   <script is:inline slot="head">
     // Arrow-key navigation (below) leaves the direction in sessionStorage, and
     // this slides the new page in from that side. It runs in <head> because
