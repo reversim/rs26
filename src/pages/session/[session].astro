@@ -64,6 +64,7 @@ export const getStaticPaths = (async () => {
             ...session,
             speakers,
           },
+          programme: sessions.rawSessionsList,
           ...prevAndNext,
         },
       };
@@ -71,7 +72,7 @@ export const getStaticPaths = (async () => {
   );
 }) satisfies GetStaticPaths;
 
-const { session, prev, next } = Astro.props;
+const { session, prev, next, programme } = Astro.props;
 
 const {
   title,
@@ -133,7 +134,7 @@ const shareDescription = [
   .filter(Boolean)
   .join(". ");
 
-const schema = sessionSchema({ session, speakers });
+const schema = sessionSchema({ session, speakers, programme });
 ---
 
 <Layout

@@ -3,7 +3,11 @@ import AgendaDaySwitcher from "../../components/agenda/agendaDaySwitcher.astro";
 import AgendaGridDesktop from "../../components/agenda/desktop/agendaGridDesktop.astro";
 import AgendaHero from "../../components/agenda/hero.astro";
 import AgendaGridMobile from "../../components/agenda/mobile/agendaGridMobile.astro";
-import { buildDayGrid, getAgendaDays } from "../../helpers/data/getAgenda";
+import {
+  agendaIndexDay,
+  buildDayGrid,
+  getAgendaDays,
+} from "../../helpers/data/getAgenda";
 import Layout from "../../layouts/Layout.astro";
 import FilterSessions from "../../components/agenda/filterSessions.astro";
 import ScrollToNowButton from "../../components/agenda/scrollToNowButton.astro";
@@ -27,9 +31,12 @@ export async function getStaticPaths() {
 }
 
 const { currentDay, availableDays } = Astro.props;
+const indexDay = agendaIndexDay(availableDays);
+// This page shows the same grid as /agenda. One canonical URL.
+const canonicalPath = currentDay.slug === indexDay.slug ? "/agenda" : undefined;
 ---
 
-<Layout havePadding={false}>
+<Layout havePadding={false} canonicalPath={canonicalPath}>
   <div class="agenda-container">
     <AgendaHero currentDay={currentDay} />
 
@@ -37,6 +44,7 @@ const { currentDay, availableDays } = Astro.props;
     <AgendaDaySwitcher
       availableDays={availableDays}
       currentDaySlug={currentDay.slug}
+      indexSlug={indexDay.slug}
     />
 
     <FilterSessions currentDay={currentDay} />

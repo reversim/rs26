@@ -25,6 +25,34 @@ function dateSlug(dateStr: string) {
   return dateStr.slice(0, 10);
 }
 
+/**
+ * The day `/agenda` renders: today when today is a conference day, otherwise
+ * the first day. `/agenda/<that day>` is the same page, so it must not be a
+ * second canonical URL.
+ */
+export function agendaIndexSlug(
+  slugs: readonly string[],
+  now = new Date(),
+): string {
+  const todaySlug = now.toLocaleDateString("en-CA", {
+    timeZone: "Asia/Jerusalem",
+  });
+  return slugs.includes(todaySlug) ? todaySlug : slugs[0];
+}
+
+export function agendaIndexDay(days: AgendaDay[], now = new Date()): AgendaDay {
+  const slug = agendaIndexSlug(
+    days.map((day) => day.slug),
+    now,
+  );
+  return days.find((day) => day.slug === slug) ?? days[0];
+}
+
+/** Public path for one agenda day. The index day lives at `/agenda`. */
+export function agendaPath(slug: string, indexSlug: string): string {
+  return slug === indexSlug ? "/agenda" : `/agenda/${slug}`;
+}
+
 export async function getAgendaDays(): Promise<AgendaDay[]> {
   const res = await fetch(AGENDA_URL);
   if (!res.ok) throw new Error("Failed fetching agenda");

@@ -75,6 +75,46 @@ const WEBSITE = {
   publisher: { "@id": url("/#organization") },
 };
 
+type Timed = { startsAt: string; endsAt: string };
+
+/** First and last real session times. Falls back to the calendar dates, with no invented clock time. */
+export function programmeBounds(sessions: Timed[]) {
+  const starts = sessions
+    .map((session) => session.startsAt)
+    .filter(Boolean)
+    .sort();
+  const ends = sessions
+    .map((session) => session.endsAt)
+    .filter(Boolean)
+    .sort();
+  return {
+    startDate: starts[0] ? withOffset(starts[0]) : event.startDate,
+    endDate: ends.at(-1) ? withOffset(ends.at(-1)!) : event.endDate,
+  };
+}
+
+/**
+ * The summit as one Event. Every page emits this same object under
+ * `https://summit2026.reversim.com/#event`, so a nested `superEvent` is not
+ * an empty Event that only has an `@id`.
+ */
+export function summitEvent(sessions: Timed[]) {
+  return {
+    "@type": "Event",
+    "@id": url("/#event"),
+    name: event.name,
+    url: `${SITE_URL}/`,
+    description: event.description,
+    ...programmeBounds(sessions),
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    eventStatus: "https://schema.org/EventScheduled",
+    inLanguage: "he",
+    image: url("/og-image-2026.png"),
+    location: PLACE,
+    organizer: { "@id": url("/#organization") },
+  };
+}
+
 /** The summit itself: dates taken from the first and last session on the grid. */
 export function eventSchema({
   sessions,
@@ -83,40 +123,27 @@ export function eventSchema({
   sessions: Talk[];
   speakers: AgendaSpeaker[];
 }) {
-  const times = sessions.map((session) => session.startsAt).sort();
-  const ends = sessions.map((session) => session.endsAt).sort();
   const tracks = [
     ...new Set(sessions.map(getTrackName).filter(Boolean)),
   ] as string[];
+  // A ticket offer only while registration is actually open. A closed sale is
+  // not a PreOrder.
+  const offers = event.registration.display
+    ? {
+        "@type": "Offer",
+        name: "Attendee ticket",
+        url: event.registration.url,
+        availability: "https://schema.org/InStock",
+        category: "primary",
+      }
+    : undefined;
 
   return {
-    "@type": "Event",
-    "@id": url("/#event"),
-    name: event.name,
+    ...summitEvent(sessions),
     alternateName: event.shortName,
-    url: `${SITE_URL}/`,
-    description: event.description,
-    startDate: times[0] ? withOffset(times[0]) : "2026-11-30T09:00:00+02:00",
-    endDate: ends.at(-1)
-      ? withOffset(ends.at(-1)!)
-      : "2026-12-01T18:00:00+02:00",
-    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-    eventStatus: "https://schema.org/EventScheduled",
-    inLanguage: "he",
-    image: url("/og-image-2026.png"),
-    location: PLACE,
-    organizer: { "@id": url("/#organization") },
     isAccessibleForFree: false,
     about: tracks,
-    offers: {
-      "@type": "Offer",
-      name: "Attendee ticket",
-      url: event.registration.url,
-      availability: event.registration.display
-        ? "https://schema.org/InStock"
-        : "https://schema.org/PreOrder",
-      category: "primary",
-    },
+    ...(offers ? { offers } : {}),
     performer: speakers.slice(0, 50).map((speaker) => ({
       "@type": "Person",
       name: speaker.fullName,
@@ -143,73 +170,104 @@ export function homeGraph({
 export function sessionSchema({
   session,
   speakers,
+  programme,
 }: {
   session: AgendaSession;
   speakers: AgendaSpeaker[];
+  programme: Timed[];
 }) {
   const path = `/session/${slugify(session.title)}`;
+  const description = plain(session.description);
+  const track = getTrackName(session);
 
   return {
     "@type": "Event",
     "@id": url(path),
     name: session.title,
     url: url(path),
-    description: plain(session.description),
-    startDate: withOffset(session.startsAt),
-    endDate: withOffset(session.endsAt),
+    ...(description ? { description } : {}),
+    ...(session.startsAt ? { startDate: withOffset(session.startsAt) } : {}),
+    ...(session.endsAt ? { endDate: withOffset(session.endsAt) } : {}),
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     eventStatus: "https://schema.org/EventScheduled",
     inLanguage: "he",
-    about: getTrackName(session),
+    ...(track ? { about: track } : {}),
     image: url(`/og/session/${slugify(session.title)}.jpg`),
     location: {
       ...PLACE,
-      name: `${venue.place} — ${session.room}`,
+      ...(session.room ? { name: `${venue.place} — ${session.room}` } : {}),
     },
     organizer: { "@id": url("/#organization") },
-    superEvent: {
-      "@type": "Event",
-      "@id": url("/#event"),
-      name: event.name,
-      url: `${SITE_URL}/`,
-    },
-    performer: speakers.map((speaker) => ({
-      "@type": "Person",
-      name: speaker.fullName || "",
-      description: speaker.tagLine,
-      url: speaker.slug ? url(`/speaker/${speaker.slug}`) : undefined,
-    })),
+    superEvent: summitEvent(programme),
+    ...(speakers.length
+      ? {
+          performer: speakers.map((speaker) => ({
+            "@type": "Person",
+            name: speaker.fullName || speaker.name || "",
+            ...(speaker.tagLine ? { description: speaker.tagLine } : {}),
+            ...(speaker.slug ? { url: url(`/speaker/${speaker.slug}`) } : {}),
+          })),
+        }
+      : {}),
   };
 }
 
 export function speakerSchema({
   speaker,
   talks,
+  programme,
 }: {
   speaker: AgendaSpeaker;
   talks: Talk[];
+  programme: Timed[];
 }) {
   const path = `/speaker/${speaker.slug}`;
+  const description = plain(speaker.bio);
+  const sameAs = (speaker.links || [])
+    .map((entry) => entry.url)
+    .filter(Boolean);
+  const summit = summitEvent(programme);
 
   return {
     "@type": "Person",
     "@id": url(path),
     name: speaker.fullName || "",
     url: url(path),
-    jobTitle: speaker.tagLine,
-    description: plain(speaker.bio),
-    image: speaker.profilePicture,
+    ...(speaker.tagLine ? { jobTitle: speaker.tagLine } : {}),
+    ...(description ? { description } : {}),
+    ...(speaker.profilePicture ? { image: speaker.profilePicture } : {}),
     // The speaker's own profiles, as they gave them to us.
-    sameAs: (speaker.links || []).map((entry) => entry.url).filter(Boolean),
-    performerIn: talks.map((talk) => ({
-      "@type": "Event",
-      "@id": url(`/session/${slugify(talk.title)}`),
-      name: talk.title,
-      url: url(`/session/${slugify(talk.title)}`),
-      startDate: withOffset(talk.startsAt),
-      location: { ...PLACE, name: `${venue.place} — ${talk.room}` },
-      superEvent: { "@id": url("/#event") },
-    })),
+    ...(sameAs.length ? { sameAs } : {}),
+    performerIn: talks.map((talk) => {
+      const talkPath = `/session/${slugify(talk.title)}`;
+      const talkDescription = plain(talk.description);
+      return {
+        "@type": "Event",
+        "@id": url(talkPath),
+        name: talk.title,
+        url: url(talkPath),
+        ...(talkDescription ? { description: talkDescription } : {}),
+        ...(talk.startsAt ? { startDate: withOffset(talk.startsAt) } : {}),
+        ...(talk.endsAt ? { endDate: withOffset(talk.endsAt) } : {}),
+        eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+        eventStatus: "https://schema.org/EventScheduled",
+        image: url(`/og/session/${slugify(talk.title)}.jpg`),
+        location: {
+          ...PLACE,
+          ...(talk.room ? { name: `${venue.place} — ${talk.room}` } : {}),
+        },
+        organizer: { "@id": url("/#organization") },
+        ...(talk.speakers?.length
+          ? {
+              performer: talk.speakers.map((person) => ({
+                "@type": "Person",
+                name: person.name,
+              })),
+            }
+          : {}),
+        superEvent: summit,
+      };
+    }),
   };
 }
 

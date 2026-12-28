@@ -17,6 +17,10 @@ export const event = {
 
   // Human date line, e.g. header pill (uppercased via CSS) and hero meta row.
   dates: "Nov 30 – Dec 1, 2026",
+  // Calendar dates only. Session times come from the agenda, not from here.
+  // The sitemap filter in astro.config.mjs copies these two values.
+  startDate: "2026-11-30",
+  endDate: "2026-12-01",
 
   hero: {
     lede:

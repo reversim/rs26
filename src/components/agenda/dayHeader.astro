@@ -1,5 +1,7 @@
 ---
 import Arrow from "../../assets/agenda/arrow.svg";
+import { event } from "../../config/event";
+import { agendaIndexSlug, agendaPath } from "../../helpers/data/getAgenda";
 
 interface Props {
   dayLabel: string;
@@ -7,18 +9,20 @@ interface Props {
   nextSlug?: string;
 }
 const { dayLabel, prevSlug, nextSlug } = Astro.props;
+// Same index day as /agenda. A link to that day uses /agenda.
+const indexSlug = agendaIndexSlug([event.startDate, event.endDate]);
 ---
 
 <div class="day-header">
   <span> {dayLabel}</span>
   {
     nextSlug ? (
-      <a href={`/agenda/${nextSlug}`} class="next">
+      <a href={agendaPath(nextSlug, indexSlug)} class="next">
         <Arrow class="arrow" />
       </a>
     ) : (
       prevSlug && (
-        <a href={`/agenda/${prevSlug}`} class="prev">
+        <a href={agendaPath(prevSlug, indexSlug)} class="prev">
           <Arrow class="arrow" />
         </a>
       )

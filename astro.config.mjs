@@ -60,12 +60,45 @@ export default defineConfig({
       display: "swap",
     },
   ],
+  // Sessions whose title changed after search engines indexed the page. The slug
+  // comes from the title, so the old URL needs a redirect page (meta refresh
+  // and canonical; Astro writes both). Shirli Di Castro Shashua has no 2026
+  // page; that URL stays a 404.
+  redirects: {
+    "/session/accidental-conversion-when-ai-completes-actions-users-never-chose":
+      "/session/accidental-conversion-when-better-optimization-leads-to-worse-outcomes",
+    "/session/accidental-conversion-when-success-hides-failure-and-how-ai-can-help":
+      "/session/accidental-conversion-when-better-optimization-leads-to-worse-outcomes",
+    "/session/forward-to-shraga-training-a-small-agent-to-handle-1m-production-logs-a-day":
+      "/session/the-curious-case-of-training-a-small-but-mighty-agent",
+    "/session/quantum-computers-are-actually-slower":
+      "/session/do-quantum-computers-try-everything-at-once",
+    "/session/the-agent-acts-the-owners-asleep-trust-and-control-for-an-always-on-ai-agent":
+      "/session/the-agent-acts-the-owner-sleeps-trust-and-control-for-an-always-on-ai-agent",
+    "/session/dvt-710-rkhyvn-l-hy-l-hhvvh-khytsd-vvnym-rkhyvn-hmtd-yrv-vzmn-mt":
+      "/session/edut-710s-living-archive-of-the-present-how-to-build-an-archive-of-an-event-in-real-time",
+    "/session/rs26-song-yoni-iftach": "/session/yr-yvny-vyfth-nfrdym",
+    "/session/teaching-ai-glasses-to-track-a-drawing-in-the-making":
+      "/session/through-the-ai-glasses-creating-a-drawing-timelapse",
+    "/session/how-to-navigate-a-t-rex-sized-codebases":
+      "/session/how-to-navigate-t-rex-sized-codebases",
+  },
+
   integrations: [
     // The speaker kit is shared with speakers directly and kept out of search.
     // /now/<session> pages repeat /session/<session> for sharing; /now stays.
+    // /agenda/<index day> repeats /agenda. Same rule as agendaIndexDay().
     sitemap({
-      filter: (page) =>
-        !page.includes("/speaker-kit") && !/\/now\/./.test(page),
+      filter: (page) => {
+        if (page.includes("/speaker-kit") || /\/now\/./.test(page))
+          return false;
+        const days = ["2026-11-30", "2026-12-01"];
+        const today = new Date().toLocaleDateString("en-CA", {
+          timeZone: "Asia/Jerusalem",
+        });
+        const indexDay = days.includes(today) ? today : days[0];
+        return !page.replace(/\/+$/, "").endsWith(`/agenda/${indexDay}`);
+      },
     }),
   ],
 });

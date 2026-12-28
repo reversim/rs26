@@ -1,19 +1,21 @@
 ---
 import type { AgendaDay } from "../../types/agenda";
+import { agendaPath } from "../../helpers/data/getAgenda";
 
 interface Props {
   availableDays: AgendaDay[];
   currentDaySlug: string;
+  indexSlug: string;
 }
 
-const { availableDays, currentDaySlug } = Astro.props;
+const { availableDays, currentDaySlug, indexSlug } = Astro.props;
 ---
 
 <div class="day-switcher">
   {
     availableDays.map((day: AgendaDay) => (
       <a
-        href={`/agenda/${day.slug}`}
+        href={agendaPath(day.slug, indexSlug)}
         class={`day-switch-btn ${day.slug === currentDaySlug ? "active" : ""}`}
       >
         {day.label}

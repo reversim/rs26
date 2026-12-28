@@ -62,6 +62,7 @@ export const getStaticPaths = (async () => {
           talks: (speaker.sessions || [])
             .map((talk) => sessionsById.get(String(talk.id)))
             .filter((session): session is Talk => Boolean(session)),
+          programme: rawSessionsList,
         }),
       },
     };

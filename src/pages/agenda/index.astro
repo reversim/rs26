@@ -2,7 +2,11 @@
 import AgendaHero from "../../components/agenda/hero.astro";
 import AgendaGridDesktop from "../../components/agenda/desktop/agendaGridDesktop.astro";
 import AgendaGridMobile from "../../components/agenda/mobile/agendaGridMobile.astro";
-import { buildDayGrid, getAgendaDays } from "../../helpers/data/getAgenda";
+import {
+  agendaIndexDay,
+  buildDayGrid,
+  getAgendaDays,
+} from "../../helpers/data/getAgenda";
 import { sessionListSchema } from "../../helpers/agents/schema";
 import Layout from "../../layouts/Layout.astro";
 import AgendaDaySwitcher from "../../components/agenda/agendaDaySwitcher.astro";
@@ -13,11 +17,7 @@ import ScrollToNowButton from "../../components/agenda/scrollToNowButton.astro";
 
 const availableDays = await getAgendaDays();
 
-const todaySlug = new Date().toLocaleDateString("en-CA", {
-  timeZone: "Asia/Jerusalem",
-});
-const day =
-  availableDays.find((day) => day.slug === todaySlug) || availableDays[0];
+const day = agendaIndexDay(availableDays);
 
 const grid = buildDayGrid(day);
 const currentDay = {
@@ -49,6 +49,7 @@ const schema = sessionListSchema({
     <AgendaDaySwitcher
       availableDays={availableDays}
       currentDaySlug={currentDay.slug}
+      indexSlug={day.slug}
     />
 
     <FilterSessions currentDay={currentDay} />

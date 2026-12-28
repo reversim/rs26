@@ -28,6 +28,11 @@ interface Props {
     description: string;
     image?: { path: string; alt: string };
   };
+  /**
+   * Override the canonical path when this URL repeats another page.
+   * Example: `/agenda/2026-11-30` is the same grid as `/agenda`.
+   */
+  canonicalPath?: string;
 }
 
 const {
@@ -36,11 +41,12 @@ const {
   displayHeader = true,
   share,
   schema,
+  canonicalPath,
 } = Astro.props;
 
 // Public URLs have no trailing slash; see `trailingSlash` in astro.config.mjs.
 const pathname = Astro.url.pathname.replace(/\/+$/, "") || "/";
-const canonicalUrl = new URL(pathname, Astro.site);
+const canonicalUrl = new URL(canonicalPath ?? pathname, Astro.site);
 const isNotFound = pathname === "/404";
 // Agents that would rather read markdown than parse this page; see
 // src/helpers/agents/markdown.ts.
